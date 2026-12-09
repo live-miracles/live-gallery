@@ -1,54 +1,54 @@
-import { isAlertEnabled, type GallerySettings } from './settings.js';
-import type { GalleryBox } from './utils.js';
+import { isAlertEnabled, type GallerySettings } from "./settings.js";
+import type { GalleryBox } from "./utils.js";
 
 export type AlertKind =
-    | 'video-buffering'
-    | 'video-repeated-buffering'
-    | 'video-frozen'
-    | 'audio-silent'
-    | 'audio-dropouts'
-    | 'audio-clipping'
-    | 'audio-channel-missing'
-    | 'audio-imbalance'
-    | 'audio-phase-mismatch';
+  | "video-buffering"
+  | "video-repeated-buffering"
+  | "video-frozen"
+  | "audio-silent"
+  | "audio-dropouts"
+  | "audio-clipping"
+  | "audio-channel-missing"
+  | "audio-imbalance"
+  | "audio-phase-mismatch";
 
 type AlertRecord = {
-    boxId: string;
-    boxTitle?: string;
-    boxNumber?: number;
-    interrupted?: boolean;
-    kind: AlertKind;
-    message: string;
-    active: boolean;
-    activeSince: number;
-    firstSeenAt: number;
-    lastSeenAt: number;
-    resolvedAt?: number;
-    // Acknowledged alerts stop beeping but keep the box red until they clear.
-    acknowledged?: boolean;
+  boxId: string;
+  boxTitle?: string;
+  boxNumber?: number;
+  interrupted?: boolean;
+  kind: AlertKind;
+  message: string;
+  active: boolean;
+  activeSince: number;
+  firstSeenAt: number;
+  lastSeenAt: number;
+  resolvedAt?: number;
+  // Acknowledged alerts stop beeping but keep the box red until they clear.
+  acknowledged?: boolean;
 };
 
 type BoxEntry = {
-    root: HTMLElement;
-    alertOverlay: HTMLElement;
+  root: HTMLElement;
+  alertOverlay: HTMLElement;
 };
 
 type AlertControllerOptions = {
-    settings: GallerySettings;
-    boxes: GalleryBox[];
-    elements: Map<string, BoxEntry>;
-    alertsButton: HTMLButtonElement;
-    alertsCount: HTMLElement;
-    alertsList: HTMLElement;
-    alertsAckAllButton: HTMLButtonElement;
-    getBoxTitle: (box: GalleryBox) => string;
-    onShowBox: (boxId: string) => void;
-    onChange?: (alerts: { boxId: string; kind: AlertKind }[]) => void;
+  settings: GallerySettings;
+  boxes: GalleryBox[];
+  elements: Map<string, BoxEntry>;
+  alertsButton: HTMLButtonElement;
+  alertsCount: HTMLElement;
+  alertsList: HTMLElement;
+  alertsAckAllButton: HTMLButtonElement;
+  getBoxTitle: (box: GalleryBox) => string;
+  onShowBox: (boxId: string) => void;
+  onChange?: (alerts: { boxId: string; kind: AlertKind }[]) => void;
 };
 
 export type AlertController = ReturnType<typeof createAlertController>;
 
-const alertHistoryKey = 'live-gallery-alert-history';
+const alertHistoryKey = "live-gallery-alert-history";
 const alertHistoryLimit = 100;
 const alertMinimumActiveMs = 5000;
 const alertBeepIntervalMs = 1000;
@@ -58,446 +58,465 @@ const alertBeepBaseGain = 0.27;
 // Keeps the alert records the detectors (audio-health.ts, video-health.ts) report, their
 // saved history, the beep and each box's alert banner.
 export function createAlertController({
-    settings,
-    boxes,
-    elements,
-    alertsButton,
-    alertsCount,
-    alertsList,
-    alertsAckAllButton,
-    getBoxTitle,
-    onShowBox,
-    onChange,
+  settings,
+  boxes,
+  elements,
+  alertsButton,
+  alertsCount,
+  alertsList,
+  alertsAckAllButton,
+  getBoxTitle,
+  onShowBox,
+  onChange,
 }: AlertControllerOptions) {
-    const alerts = new Map<string, AlertRecord>();
-    const history = readAlertHistory();
+  const alerts = new Map<string, AlertRecord>();
+  const history = readAlertHistory();
 
-    function saveHistory(): void {
-        try {
-            localStorage.setItem(alertHistoryKey, JSON.stringify(history));
-        } catch {
-            // Monitoring continues if local storage is unavailable or full.
-        }
+  function saveHistory(): void {
+    try {
+      localStorage.setItem(alertHistoryKey, JSON.stringify(history));
+    } catch {
+      // Monitoring continues if local storage is unavailable or full.
     }
+  }
 
-    window.addEventListener('pagehide', () => {
-        const now = Date.now();
-        history
-            .filter((alert) => alert.active)
-            .forEach((alert) => {
-                alert.lastSeenAt = now;
-            });
-        saveHistory();
-    });
-    const alertResolveTimers = new Map<string, number>();
-    let alertBeepTimer = 0;
-
-    function clearBox(boxId: string): void {
-        Array.from(alerts.keys())
-            .filter((key) => key.startsWith(`${boxId}:`))
-            .forEach((key) => {
-                clearAlertResolveTimer(key);
-                const alert = alerts.get(key);
-                if (alert?.active) {
-                    alert.interrupted = true;
-                    resolveAlert(alert);
-                }
-                alerts.delete(key);
-            });
-        render();
-    }
-
-    function resetAll(): void {
-        alertResolveTimers.forEach((timer) => window.clearTimeout(timer));
-        alertResolveTimers.clear();
-        alerts.forEach((alert) => {
-            if (alert.active) {
-                alert.interrupted = true;
-                resolveAlert(alert);
-            }
-        });
-        alerts.clear();
-        render();
-    }
-
-    function clearDisabled(): void {
-        Array.from(alerts.values()).forEach((alert) => {
-            if (!isAlertEnabled(settings, alert.kind)) {
-                setAlert(alert.boxId, alert.kind, false);
-            }
-        });
-    }
-
-    function render(): void {
-        pruneAlerts();
-        const activeAlerts = Array.from(alerts.values()).filter((alert) => alert.active);
-
-        alertsCount.textContent = String(activeAlerts.length);
-        alertsCount.classList.toggle('hidden', activeAlerts.length === 0);
-        alertsButton.classList.toggle('is-alert', activeAlerts.length > 0);
-        alertsButton.classList.toggle('btn-muted', activeAlerts.length === 0);
-        syncAlertBeepLoop(activeAlerts);
-
-        elements.forEach((entry, boxId) => {
-            const boxAlerts = activeAlerts.filter((alert) => alert.boxId === boxId);
-            const hasActiveBoxAlerts = boxAlerts.length > 0;
-
-            entry.root.classList.toggle('box-alert', hasActiveBoxAlerts);
-            entry.alertOverlay.replaceChildren();
-            entry.alertOverlay.classList.toggle('hidden', !hasActiveBoxAlerts);
-
-            if (!hasActiveBoxAlerts) {
-                return;
-            }
-
-            // Several alerts share one banner line so the picture stays visible.
-            const banner = document.createElement('div');
-            banner.className = 'alert-banner';
-            banner.textContent = boxAlerts
-                .map((alert) => alert.message + (alert.acknowledged ? ' (acknowledged)' : ''))
-                .join(' · ');
-            banner.title = banner.textContent;
-            entry.alertOverlay.appendChild(banner);
-        });
-
-        onChange?.(activeAlerts.map(({ boxId, kind }) => ({ boxId, kind })));
-        renderList();
-    }
-
-    // The list shows how long each alert has lasted, so it is redrawn every second while
-    // the Alerts panel is open, without touching the beep or the boxes.
-    function renderList(): void {
-        const now = Date.now();
-        const visibleAlerts = [
-            ...Array.from(alerts.values()).filter((alert) => alert.active),
-            ...history.filter((alert) => !alert.active),
-        ].sort((a, b) => {
-            if (a.active !== b.active) {
-                return a.active ? -1 : 1;
-            }
-            return b.lastSeenAt - a.lastSeenAt;
-        });
-        const unacknowledged = visibleAlerts.filter((alert) => alert.active && !alert.acknowledged);
-        alertsAckAllButton.classList.toggle('hidden', unacknowledged.length < 2);
-
-        alertsList.replaceChildren();
-        if (visibleAlerts.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'text-label-2 px-4 py-6 text-center';
-            empty.textContent = 'No saved alerts';
-            alertsList.appendChild(empty);
-            return;
-        }
-
-        visibleAlerts.forEach((alert) => {
-            const box = boxes.find((item) => item.id === alert.boxId);
-            const number = alert.boxNumber ?? (box ? boxes.indexOf(box) + 1 : '?');
-            const row = document.createElement('div');
-            row.className = 'alert-row';
-
-            const badge = document.createElement('span');
-            badge.className = alert.active ? 'pill pill-danger' : 'pill';
-            badge.textContent = !alert.active
-                ? alert.interrupted
-                    ? 'Interrupted'
-                    : 'Resolved'
-                : alert.acknowledged
-                  ? 'Acknowledged'
-                  : 'Active';
-
-            const duration = formatDuration((alert.resolvedAt ?? now) - alert.activeSince);
-            const main = document.createElement('button');
-            main.type = 'button';
-            main.className = 'alert-row-main';
-            main.title = box ? `Show box ${number}` : '';
-            main.disabled = !box;
-            main.innerHTML = `<span class="block font-medium">${escapeHtml(alert.message)}</span>
-                <span class="text-label-2 block truncate text-xs">Box ${number} &middot; ${escapeHtml(alert.boxTitle ?? (box ? getBoxTitle(box) : 'Removed box'))} &middot; ${alert.active ? 'for' : 'lasted'} ${duration}</span>`;
-            main.addEventListener('click', () => onShowBox(alert.boxId));
-
-            const time = document.createElement('time');
-            time.className = 'text-label-2 text-xs whitespace-nowrap tabular-nums';
-            time.dateTime = new Date(alert.activeSince).toISOString();
-            time.title = new Date(alert.activeSince).toLocaleString();
-            time.textContent = new Date(alert.activeSince).toLocaleString([], {
-                month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-            });
-
-            row.append(badge, main, time);
-            if (alert.active && !alert.acknowledged) {
-                const ack = document.createElement('button');
-                ack.type = 'button';
-                ack.className = 'btn btn-sm btn-gray';
-                ack.textContent = 'Acknowledge';
-                ack.title = 'Stop the beep for this alert; the box stays red until it clears';
-                ack.addEventListener('click', () => acknowledge([alert]));
-                row.append(ack);
-            }
-            alertsList.appendChild(row);
-        });
-    }
-
-    function acknowledge(targets: AlertRecord[]): void {
-        targets.forEach((alert) => {
-            alert.acknowledged = true;
-        });
-        saveHistory();
-        render();
-    }
-
-    function acknowledgeAll(): void {
-        acknowledge(Array.from(alerts.values()).filter((alert) => alert.active));
-    }
-
-    // Records what a detector decided. An alert stays up at least alertMinimumActiveMs, so a
-    // flapping problem does not flash the box; disabled alerts never go up.
-    function setAlert(boxId: string, kind: AlertKind, active: boolean): void {
-        if (!isAlertEnabled(settings, kind)) {
-            active = false;
-        }
-
-        const key = alertKey(boxId, kind);
-        const existing = alerts.get(key);
-        const now = Date.now();
-        let changed = false;
-
-        if (active) {
-            clearAlertResolveTimer(key);
-            if (existing?.active) {
-                existing.lastSeenAt = now;
-                existing.resolvedAt = undefined;
-            } else {
-                const box = boxes.find((item) => item.id === boxId);
-                const record: AlertRecord = {
-                    boxId,
-                    boxTitle: box ? getBoxTitle(box) : 'Removed box',
-                    boxNumber: box ? boxes.indexOf(box) + 1 : undefined,
-                    kind,
-                    message: getAlertMessage(kind),
-                    active: true,
-                    activeSince: now,
-                    firstSeenAt: existing?.firstSeenAt ?? now,
-                    lastSeenAt: now,
-                };
-                alerts.set(key, record);
-                history.unshift(record);
-                history.splice(alertHistoryLimit);
-                saveHistory();
-                changed = true;
-            }
-        } else if (existing?.active) {
-            const activeForMs = now - existing.activeSince;
-            if (activeForMs < alertMinimumActiveMs) {
-                scheduleAlertResolve(key, alertMinimumActiveMs - activeForMs);
-            } else {
-                resolveAlert(existing, now);
-                clearAlertResolveTimer(key);
-                changed = true;
-            }
-        } else if (!existing) {
-            return;
-        }
-
-        pruneAlerts();
-        if (changed) {
-            render();
-        }
-    }
-
-    function resolveAlert(alert: AlertRecord, now = Date.now()): void {
-        alert.active = false;
+  window.addEventListener("pagehide", () => {
+    const now = Date.now();
+    history
+      .filter((alert) => alert.active)
+      .forEach((alert) => {
         alert.lastSeenAt = now;
-        alert.resolvedAt = now;
+      });
+    saveHistory();
+  });
+  const alertResolveTimers = new Map<string, number>();
+  let alertBeepTimer = 0;
+
+  function clearBox(boxId: string): void {
+    Array.from(alerts.keys())
+      .filter((key) => key.startsWith(`${boxId}:`))
+      .forEach((key) => {
+        clearAlertResolveTimer(key);
+        const alert = alerts.get(key);
+        if (alert?.active) {
+          alert.interrupted = true;
+          resolveAlert(alert);
+        }
+        alerts.delete(key);
+      });
+    render();
+  }
+
+  function resetAll(): void {
+    alertResolveTimers.forEach((timer) => window.clearTimeout(timer));
+    alertResolveTimers.clear();
+    alerts.forEach((alert) => {
+      if (alert.active) {
+        alert.interrupted = true;
+        resolveAlert(alert);
+      }
+    });
+    alerts.clear();
+    render();
+  }
+
+  function clearDisabled(): void {
+    Array.from(alerts.values()).forEach((alert) => {
+      if (!isAlertEnabled(settings, alert.kind)) {
+        setAlert(alert.boxId, alert.kind, false);
+      }
+    });
+  }
+
+  function render(): void {
+    pruneAlerts();
+    const activeAlerts = Array.from(alerts.values()).filter(
+      (alert) => alert.active,
+    );
+
+    alertsCount.textContent = String(activeAlerts.length);
+    alertsCount.classList.toggle("hidden", activeAlerts.length === 0);
+    alertsButton.classList.toggle("is-alert", activeAlerts.length > 0);
+    alertsButton.classList.toggle("btn-muted", activeAlerts.length === 0);
+    syncAlertBeepLoop(activeAlerts);
+
+    elements.forEach((entry, boxId) => {
+      const boxAlerts = activeAlerts.filter((alert) => alert.boxId === boxId);
+      const hasActiveBoxAlerts = boxAlerts.length > 0;
+
+      entry.root.classList.toggle("box-alert", hasActiveBoxAlerts);
+      entry.alertOverlay.replaceChildren();
+      entry.alertOverlay.classList.toggle("hidden", !hasActiveBoxAlerts);
+
+      if (!hasActiveBoxAlerts) {
+        return;
+      }
+
+      // Several alerts share one banner line so the picture stays visible.
+      const banner = document.createElement("div");
+      banner.className = "alert-banner";
+      banner.textContent = boxAlerts
+        .map(
+          (alert) =>
+            alert.message + (alert.acknowledged ? " (acknowledged)" : ""),
+        )
+        .join(" · ");
+      banner.title = banner.textContent;
+      entry.alertOverlay.appendChild(banner);
+    });
+
+    onChange?.(activeAlerts.map(({ boxId, kind }) => ({ boxId, kind })));
+    renderList();
+  }
+
+  // The list shows how long each alert has lasted, so it is redrawn every second while
+  // the Alerts panel is open, without touching the beep or the boxes.
+  function renderList(): void {
+    const now = Date.now();
+    const visibleAlerts = [
+      ...Array.from(alerts.values()).filter((alert) => alert.active),
+      ...history.filter((alert) => !alert.active),
+    ].sort((a, b) => {
+      if (a.active !== b.active) {
+        return a.active ? -1 : 1;
+      }
+      return b.lastSeenAt - a.lastSeenAt;
+    });
+    const unacknowledged = visibleAlerts.filter(
+      (alert) => alert.active && !alert.acknowledged,
+    );
+    alertsAckAllButton.classList.toggle("hidden", unacknowledged.length < 2);
+
+    alertsList.replaceChildren();
+    if (visibleAlerts.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "text-label-2 px-4 py-6 text-center";
+      empty.textContent = "No saved alerts";
+      alertsList.appendChild(empty);
+      return;
+    }
+
+    visibleAlerts.forEach((alert) => {
+      const box = boxes.find((item) => item.id === alert.boxId);
+      const number = alert.boxNumber ?? (box ? boxes.indexOf(box) + 1 : "?");
+      const row = document.createElement("div");
+      row.className = "alert-row";
+
+      const badge = document.createElement("span");
+      badge.className = alert.active ? "pill pill-danger" : "pill";
+      badge.textContent = !alert.active
+        ? alert.interrupted
+          ? "Interrupted"
+          : "Resolved"
+        : alert.acknowledged
+          ? "Acknowledged"
+          : "Active";
+
+      const duration = formatDuration(
+        (alert.resolvedAt ?? now) - alert.activeSince,
+      );
+      const main = document.createElement("button");
+      main.type = "button";
+      main.className = "alert-row-main";
+      main.title = box ? `Show box ${number}` : "";
+      main.disabled = !box;
+      main.innerHTML = `<span class="block font-medium">${escapeHtml(alert.message)}</span>
+                <span class="text-label-2 block truncate text-xs">Box ${number} &middot; ${escapeHtml(alert.boxTitle ?? (box ? getBoxTitle(box) : "Removed box"))} &middot; ${alert.active ? "for" : "lasted"} ${duration}</span>`;
+      main.addEventListener("click", () => onShowBox(alert.boxId));
+
+      const time = document.createElement("time");
+      time.className = "text-label-2 text-xs whitespace-nowrap tabular-nums";
+      time.dateTime = new Date(alert.activeSince).toISOString();
+      time.title = new Date(alert.activeSince).toLocaleString();
+      time.textContent = new Date(alert.activeSince).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+
+      row.append(badge, main, time);
+      if (alert.active && !alert.acknowledged) {
+        const ack = document.createElement("button");
+        ack.type = "button";
+        ack.className = "btn btn-sm btn-gray";
+        ack.textContent = "Acknowledge";
+        ack.title =
+          "Stop the beep for this alert; the box stays red until it clears";
+        ack.addEventListener("click", () => acknowledge([alert]));
+        row.append(ack);
+      }
+      alertsList.appendChild(row);
+    });
+  }
+
+  function acknowledge(targets: AlertRecord[]): void {
+    targets.forEach((alert) => {
+      alert.acknowledged = true;
+    });
+    saveHistory();
+    render();
+  }
+
+  function acknowledgeAll(): void {
+    acknowledge(Array.from(alerts.values()).filter((alert) => alert.active));
+  }
+
+  // Records what a detector decided. An alert stays up at least alertMinimumActiveMs, so a
+  // flapping problem does not flash the box; disabled alerts never go up.
+  function setAlert(boxId: string, kind: AlertKind, active: boolean): void {
+    if (!isAlertEnabled(settings, kind)) {
+      active = false;
+    }
+
+    const key = alertKey(boxId, kind);
+    const existing = alerts.get(key);
+    const now = Date.now();
+    let changed = false;
+
+    if (active) {
+      clearAlertResolveTimer(key);
+      if (existing?.active) {
+        existing.lastSeenAt = now;
+        existing.resolvedAt = undefined;
+      } else {
+        const box = boxes.find((item) => item.id === boxId);
+        const record: AlertRecord = {
+          boxId,
+          boxTitle: box ? getBoxTitle(box) : "Removed box",
+          boxNumber: box ? boxes.indexOf(box) + 1 : undefined,
+          kind,
+          message: getAlertMessage(kind),
+          active: true,
+          activeSince: now,
+          firstSeenAt: existing?.firstSeenAt ?? now,
+          lastSeenAt: now,
+        };
+        alerts.set(key, record);
+        history.unshift(record);
+        history.splice(alertHistoryLimit);
         saveHistory();
+        changed = true;
+      }
+    } else if (existing?.active) {
+      const activeForMs = now - existing.activeSince;
+      if (activeForMs < alertMinimumActiveMs) {
+        scheduleAlertResolve(key, alertMinimumActiveMs - activeForMs);
+      } else {
+        resolveAlert(existing, now);
+        clearAlertResolveTimer(key);
+        changed = true;
+      }
+    } else if (!existing) {
+      return;
     }
 
-    function scheduleAlertResolve(key: string, delayMs: number): void {
-        if (alertResolveTimers.has(key)) {
-            return;
-        }
+    pruneAlerts();
+    if (changed) {
+      render();
+    }
+  }
 
-        const timer = window.setTimeout(() => {
-            alertResolveTimers.delete(key);
-            const alert = alerts.get(key);
-            if (!alert?.active) {
-                return;
-            }
+  function resolveAlert(alert: AlertRecord, now = Date.now()): void {
+    alert.active = false;
+    alert.lastSeenAt = now;
+    alert.resolvedAt = now;
+    saveHistory();
+  }
 
-            resolveAlert(alert);
-            render();
-        }, delayMs);
-        alertResolveTimers.set(key, timer);
+  function scheduleAlertResolve(key: string, delayMs: number): void {
+    if (alertResolveTimers.has(key)) {
+      return;
     }
 
-    function clearAlertResolveTimer(key: string): void {
-        const timer = alertResolveTimers.get(key);
-        if (timer === undefined) {
-            return;
-        }
+    const timer = window.setTimeout(() => {
+      alertResolveTimers.delete(key);
+      const alert = alerts.get(key);
+      if (!alert?.active) {
+        return;
+      }
 
-        window.clearTimeout(timer);
-        alertResolveTimers.delete(key);
+      resolveAlert(alert);
+      render();
+    }, delayMs);
+    alertResolveTimers.set(key, timer);
+  }
+
+  function clearAlertResolveTimer(key: string): void {
+    const timer = alertResolveTimers.get(key);
+    if (timer === undefined) {
+      return;
     }
 
-    function syncAlertBeepLoop(activeAlerts: AlertRecord[]): void {
-        window.clearInterval(alertBeepTimer);
-        alertBeepTimer = 0;
+    window.clearTimeout(timer);
+    alertResolveTimers.delete(key);
+  }
 
-        if (!settings.alertSound || settings.alertVolume <= 0 || !hasBeepableAlert(activeAlerts)) {
-            return;
-        }
+  function syncAlertBeepLoop(activeAlerts: AlertRecord[]): void {
+    window.clearInterval(alertBeepTimer);
+    alertBeepTimer = 0;
 
-        beepForAlert();
-        alertBeepTimer = window.setInterval(beepForAlert, alertBeepIntervalMs);
+    if (
+      !settings.alertSound ||
+      settings.alertVolume <= 0 ||
+      !hasBeepableAlert(activeAlerts)
+    ) {
+      return;
     }
 
-    function beepForAlert(): void {
-        if (
-            !settings.alertSound ||
-            settings.alertVolume <= 0 ||
-            !hasBeepableAlert(Array.from(alerts.values()))
-        ) {
-            window.clearInterval(alertBeepTimer);
-            alertBeepTimer = 0;
-            return;
-        }
+    beepForAlert();
+    alertBeepTimer = window.setInterval(beepForAlert, alertBeepIntervalMs);
+  }
 
-        const AudioContextClass =
-            window.AudioContext ??
-            (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        const context = new AudioContextClass();
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-
-        oscillator.type = 'sine';
-        oscillator.frequency.value = 880;
-        const volume = Math.max(0, Math.min(500, settings.alertVolume)) / 100;
-        const peakGain = Math.max(0.0001, alertBeepBaseGain * volume);
-        gain.gain.setValueAtTime(0.0001, context.currentTime);
-        gain.gain.exponentialRampToValueAtTime(peakGain, context.currentTime + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.24);
-        oscillator.connect(gain);
-        gain.connect(context.destination);
-        oscillator.start();
-        oscillator.stop(context.currentTime + 0.25);
-        window.setTimeout(() => context.close().catch(() => {}), 500);
+  function beepForAlert(): void {
+    if (
+      !settings.alertSound ||
+      settings.alertVolume <= 0 ||
+      !hasBeepableAlert(Array.from(alerts.values()))
+    ) {
+      window.clearInterval(alertBeepTimer);
+      alertBeepTimer = 0;
+      return;
     }
 
-    function hasBeepableAlert(candidateAlerts: AlertRecord[]): boolean {
-        const now = Date.now();
-        return candidateAlerts.some(
-            (alert) =>
-                alert.active &&
-                !alert.acknowledged &&
-                now - alert.activeSince <= alertBeepMaxActiveMs,
-        );
-    }
+    const AudioContextClass =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
+    const context = new AudioContextClass();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
 
-    function pruneAlerts(): void {
-        alerts.forEach((alert, key) => {
-            if (!alert.active) alerts.delete(key);
-        });
-    }
+    oscillator.type = "sine";
+    oscillator.frequency.value = 880;
+    const volume = Math.max(0, Math.min(500, settings.alertVolume)) / 100;
+    const peakGain = Math.max(0.0001, alertBeepBaseGain * volume);
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      peakGain,
+      context.currentTime + 0.02,
+    );
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.24);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.25);
+    window.setTimeout(() => context.close().catch(() => {}), 500);
+  }
 
-    return {
-        acknowledgeAll,
-        clearBox,
-        clearDisabled,
-        render,
-        renderList,
-        resetAll,
-        set: setAlert,
-    };
+  function hasBeepableAlert(candidateAlerts: AlertRecord[]): boolean {
+    const now = Date.now();
+    return candidateAlerts.some(
+      (alert) =>
+        alert.active &&
+        !alert.acknowledged &&
+        now - alert.activeSince <= alertBeepMaxActiveMs,
+    );
+  }
+
+  function pruneAlerts(): void {
+    alerts.forEach((alert, key) => {
+      if (!alert.active) alerts.delete(key);
+    });
+  }
+
+  return {
+    acknowledgeAll,
+    clearBox,
+    clearDisabled,
+    render,
+    renderList,
+    resetAll,
+    set: setAlert,
+  };
 }
 
 // Treat persisted live records as interrupted; a new session must detect problems afresh.
 export function parseAlertHistory(value: string | null): AlertRecord[] {
-    try {
-        const records: unknown = JSON.parse(value ?? '[]');
-        if (!Array.isArray(records)) return [];
-        return records
-            .filter((record): record is AlertRecord => {
-                return (
-                    record &&
-                    typeof record.boxId === 'string' &&
-                    typeof record.kind === 'string' &&
-                    typeof getAlertMessage(record.kind as AlertKind) === 'string' &&
-                    typeof record.message === 'string' &&
-                    typeof record.active === 'boolean' &&
-                    Number.isFinite(record.activeSince) &&
-                    Number.isFinite(record.lastSeenAt) &&
-                    record.activeSince >= 0 &&
-                    record.activeSince <= 8640000000000000 &&
-                    record.lastSeenAt <= 8640000000000000 &&
-                    record.lastSeenAt >= record.activeSince &&
-                    (record.resolvedAt === undefined ||
-                        (Number.isFinite(record.resolvedAt) &&
-                            record.resolvedAt >= record.activeSince)) &&
-                    (record.boxTitle === undefined || typeof record.boxTitle === 'string') &&
-                    (record.boxNumber === undefined || Number.isInteger(record.boxNumber))
-                );
-            })
-            .slice(0, alertHistoryLimit)
-            .map((record) => ({
-                ...record,
-                active: false,
-                interrupted: record.active || record.interrupted,
-                resolvedAt: record.resolvedAt ?? record.lastSeenAt,
-            }));
-    } catch {
-        return [];
-    }
+  try {
+    const records: unknown = JSON.parse(value ?? "[]");
+    if (!Array.isArray(records)) return [];
+    return records
+      .filter((record): record is AlertRecord => {
+        return (
+          record &&
+          typeof record.boxId === "string" &&
+          typeof record.kind === "string" &&
+          typeof getAlertMessage(record.kind as AlertKind) === "string" &&
+          typeof record.message === "string" &&
+          typeof record.active === "boolean" &&
+          Number.isFinite(record.activeSince) &&
+          Number.isFinite(record.lastSeenAt) &&
+          record.activeSince >= 0 &&
+          record.activeSince <= 8640000000000000 &&
+          record.lastSeenAt <= 8640000000000000 &&
+          record.lastSeenAt >= record.activeSince &&
+          (record.resolvedAt === undefined ||
+            (Number.isFinite(record.resolvedAt) &&
+              record.resolvedAt >= record.activeSince)) &&
+          (record.boxTitle === undefined ||
+            typeof record.boxTitle === "string") &&
+          (record.boxNumber === undefined || Number.isInteger(record.boxNumber))
+        );
+      })
+      .slice(0, alertHistoryLimit)
+      .map((record) => ({
+        ...record,
+        active: false,
+        interrupted: record.active || record.interrupted,
+        resolvedAt: record.resolvedAt ?? record.lastSeenAt,
+      }));
+  } catch {
+    return [];
+  }
 }
 
 function readAlertHistory(): AlertRecord[] {
-    try {
-        return parseAlertHistory(localStorage.getItem(alertHistoryKey));
-    } catch {
-        return [];
-    }
+  try {
+    return parseAlertHistory(localStorage.getItem(alertHistoryKey));
+  } catch {
+    return [];
+  }
 }
 
 function alertKey(boxId: string, kind: AlertKind): string {
-    return `${boxId}:${kind}`;
+  return `${boxId}:${kind}`;
 }
 
 function getAlertMessage(kind: AlertKind): string {
-    const messages: Record<AlertKind, string> = {
-        'video-buffering': 'Video buffering',
-        'video-repeated-buffering': 'Repeated buffering',
-        'video-frozen': 'Video frozen',
-        'audio-silent': 'Audio silent',
-        'audio-dropouts': 'Audio dropouts',
-        'audio-clipping': 'Audio clipping',
-        'audio-channel-missing': 'Audio one channel missing',
-        'audio-imbalance': 'Audio imbalance',
-        'audio-phase-mismatch': 'Audio phase mismatch',
-    };
-    return messages[kind];
+  const messages: Record<AlertKind, string> = {
+    "video-buffering": "Video buffering",
+    "video-repeated-buffering": "Repeated buffering",
+    "video-frozen": "Video frozen",
+    "audio-silent": "Audio silent",
+    "audio-dropouts": "Audio dropouts",
+    "audio-clipping": "Audio clipping",
+    "audio-channel-missing": "Audio one channel missing",
+    "audio-imbalance": "Audio imbalance",
+    "audio-phase-mismatch": "Audio phase mismatch",
+  };
+  return messages[kind];
 }
 
 // 34s, 2m 05s, 1h 02m.
 export function formatDuration(ms: number): string {
-    const seconds = Math.max(0, Math.floor(ms / 1000));
-    if (seconds < 60) {
-        return `${seconds}s`;
-    }
-    const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) {
-        return `${minutes}m ${String(seconds % 60).padStart(2, '0')}s`;
-    }
-    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  if (seconds < 60) {
+    return `${seconds}s`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) {
+    return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+  }
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
 }
 
 function escapeHtml(value: string): string {
-    return value
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }

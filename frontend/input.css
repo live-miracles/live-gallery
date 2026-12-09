@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import "tailwindcss";
 
 /* Linear-style dark UI: a near-black canvas, a ladder of surfaces separated by hairlines
    instead of shadows, and one indigo accent for actions. Empty boxes use subtle gradients
@@ -8,562 +8,568 @@
    playing, red alert or failure, cyan the box you are hearing. Keyboard focus is neutral
    white so it never reads as one of them. */
 @theme {
-    --font-sans: 'Inter', system-ui, sans-serif;
-    --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
 
-    --color-accent: #5e6ad2;
-    --color-accent-hover: #828fff;
-    --color-accent-text: #a3abf5;
-    --color-danger: #f0563d; /* shu, vermilion */
-    /* Fills behind white text: 5.1:1, where the brighter danger is only 3.4:1. */
-    --color-danger-strong: #c93a24;
-    --color-listen: #3cc8e0;
-    --color-focus: rgb(247 248 248 / 0.7);
-    --color-success: #3fbf7f;
-    --color-warning: #e0a82e;
-    --color-canvas: #010102;
-    --color-surface: #0f1011;
-    --color-surface-2: #141516;
-    --color-surface-3: #18191a;
-    --color-label: #f7f8f8;
-    --color-label-2: #8a8f98;
-    --color-label-3: #62666d;
-    --color-hairline: #23252a;
-    --color-hairline-strong: #34343a;
-    --color-accent-contrast: #fff;
-    --color-switch: var(--color-accent);
-    --radius-control: 6px;
-    --radius-panel: 8px;
-    --radius-dialog: 12px;
-    --shadow-float: 0 8px 24px rgb(0 0 0 / 0.45);
-    --wave-opacity: 1;
+  --color-accent: #5e6ad2;
+  --color-accent-hover: #828fff;
+  --color-accent-text: #a3abf5;
+  --color-danger: #f0563d; /* shu, vermilion */
+  /* Fills behind white text: 5.1:1, where the brighter danger is only 3.4:1. */
+  --color-danger-strong: #c93a24;
+  --color-listen: #3cc8e0;
+  --color-focus: rgb(247 248 248 / 0.7);
+  --color-success: #3fbf7f;
+  --color-warning: #e0a82e;
+  --color-canvas: #010102;
+  --color-surface: #0f1011;
+  --color-surface-2: #141516;
+  --color-surface-3: #18191a;
+  --color-label: #f7f8f8;
+  --color-label-2: #8a8f98;
+  --color-label-3: #62666d;
+  --color-hairline: #23252a;
+  --color-hairline-strong: #34343a;
+  --color-accent-contrast: #fff;
+  --color-switch: var(--color-accent);
+  --radius-control: 6px;
+  --radius-panel: 8px;
+  --radius-dialog: 12px;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.45);
+  --wave-opacity: 1;
 }
 
 /* Inter ships with the app (fonts/OFL.txt) so the UI looks the same on every system and
    works offline. Scripts it does not cover fall back to the system font. */
 @font-face {
-    font-family: 'Inter';
-    font-style: normal;
-    font-weight: 100 900;
-    font-display: block;
-    src: url('../fonts/inter-latin-wght-normal.woff2') format('woff2');
-    unicode-range:
-        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
-        U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 @font-face {
-    font-family: 'Inter';
-    font-style: normal;
-    font-weight: 100 900;
-    font-display: block;
-    src: url('../fonts/inter-latin-ext-wght-normal.woff2') format('woff2');
-    unicode-range:
-        U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-        U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
-        U+2C60-2C7F, U+A720-A7FF;
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../fonts/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
 }
 
 :root {
-    --box-scale: 1;
-    /* Seigaiha, the overlapping-wave pattern of Hokusai's sea. */
-    --seigaiha: url('../images/seigaiha.svg');
-    color-scheme: dark;
+  --box-scale: 1;
+  /* Seigaiha, the overlapping-wave pattern of Hokusai's sea. */
+  --seigaiha: url("../images/seigaiha.svg");
+  color-scheme: dark;
 }
 
 body {
-    -webkit-font-smoothing: antialiased;
-    font-size: 13px;
-    font-feature-settings: 'cv11', 'ss03';
-    letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+  font-size: 13px;
+  font-feature-settings: "cv11", "ss03";
+  letter-spacing: -0.006em;
 }
 
 /* The waves rise from the bottom of the window, behind the boxes. */
 body::before {
-    position: fixed;
-    inset: 0;
-    z-index: 0;
-    background-image: var(--seigaiha);
-    background-size: 64px 32px;
-    content: '';
-    opacity: var(--wave-opacity);
-    mask-image: linear-gradient(to top, #000, rgb(0 0 0 / 0.35) 45%, transparent 85%);
-    pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-image: var(--seigaiha);
+  background-size: 64px 32px;
+  content: "";
+  opacity: var(--wave-opacity);
+  mask-image: linear-gradient(
+    to top,
+    #000,
+    rgb(0 0 0 / 0.35) 45%,
+    transparent 85%
+  );
+  pointer-events: none;
 }
 
 /* No z-index here: it would make main a stacking context and keep an expanded box below
    the toolbar. */
 main {
-    position: relative;
+  position: relative;
 }
 
 ::selection {
-    background: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 45%, transparent);
 }
 
 /* Fit mode leaves room for this width (scrollbarWidth in app.ts). */
 ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-thumb {
-    border: 3px solid transparent;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.18) padding-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18) padding-box;
 }
 
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner {
-    background: transparent;
+  background: transparent;
 }
 
 @layer components {
-    /* Buttons: borderless by default, like macOS toolbar items. */
-    .btn {
-        display: inline-flex;
-        flex-shrink: 0;
-        align-items: center;
-        justify-content: center;
-        gap: 0.375rem;
-        height: 1.75rem;
-        padding: 0 0.625rem;
-        border-radius: var(--radius-control);
-        color: var(--color-label);
-        font-size: 13px;
-        font-weight: 500;
-        line-height: 1;
-        white-space: nowrap;
-        transition:
-            background-color 120ms ease,
-            color 120ms ease,
-            opacity 120ms ease;
+  /* Buttons: borderless by default, like macOS toolbar items. */
+  .btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    height: 1.75rem;
+    padding: 0 0.625rem;
+    border-radius: var(--radius-control);
+    color: var(--color-label);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      opacity 120ms ease;
 
-        &:hover {
-            background: rgb(255 255 255 / 0.06);
-        }
-
-        &:active {
-            background: rgb(255 255 255 / 0.1);
-        }
-
-        &:focus-visible {
-            outline: 2px solid var(--color-focus);
-            outline-offset: 1px;
-        }
-
-        &:disabled {
-            opacity: 0.4;
-            pointer-events: none;
-        }
-
-        & svg {
-            flex-shrink: 0;
-        }
+    &:hover {
+      background: rgb(255 255 255 / 0.06);
     }
 
-    .btn-icon {
-        width: 1.75rem;
-        padding: 0;
+    &:active {
+      background: rgb(255 255 255 / 0.1);
     }
 
-    .btn-sm {
-        height: 1.5rem;
-        padding: 0 0.5rem;
-        border-radius: var(--radius-control);
-        font-size: 12px;
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 1px;
     }
 
-    .btn-sm.btn-icon {
-        width: 1.5rem;
-        padding: 0;
+    &:disabled {
+      opacity: 0.4;
+      pointer-events: none;
     }
 
-    .btn-muted {
-        color: var(--color-label-2);
+    & svg {
+      flex-shrink: 0;
+    }
+  }
 
-        &:hover {
-            color: var(--color-label);
-        }
+  .btn-icon {
+    width: 1.75rem;
+    padding: 0;
+  }
+
+  .btn-sm {
+    height: 1.5rem;
+    padding: 0 0.5rem;
+    border-radius: var(--radius-control);
+    font-size: 12px;
+  }
+
+  .btn-sm.btn-icon {
+    width: 1.5rem;
+    padding: 0;
+  }
+
+  .btn-muted {
+    color: var(--color-label-2);
+
+    &:hover {
+      color: var(--color-label);
+    }
+  }
+
+  /* Secondary: a surface with a hairline border. */
+  .btn-gray {
+    border: 1px solid var(--color-hairline);
+    background: var(--color-surface);
+
+    &:hover {
+      border-color: var(--color-hairline-strong);
+      background: var(--color-surface-2);
     }
 
-    /* Secondary: a surface with a hairline border. */
-    .btn-gray {
-        border: 1px solid var(--color-hairline);
-        background: var(--color-surface);
+    &:active {
+      background: var(--color-surface-3);
+    }
+  }
 
-        &:hover {
-            border-color: var(--color-hairline-strong);
-            background: var(--color-surface-2);
-        }
+  .btn-primary {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
 
-        &:active {
-            background: var(--color-surface-3);
-        }
+    &:hover {
+      background: var(--color-accent-hover);
     }
 
-    .btn-primary {
-        background: var(--color-accent);
-        color: var(--color-accent-contrast);
+    &:active {
+      background: color-mix(in srgb, var(--color-accent) 88%, #000);
+    }
+  }
 
-        &:hover {
-            background: var(--color-accent-hover);
-        }
+  .btn-danger:hover {
+    background: rgb(240 86 61 / 0.16);
+    color: var(--color-danger);
+  }
 
-        &:active {
-            background: color-mix(in srgb, var(--color-accent) 88%, #000);
-        }
+  /* The filled button of a confirmation that deletes something. */
+  .btn-destructive {
+    background: var(--color-danger);
+    color: #fff;
+
+    &:hover {
+      background: color-mix(in srgb, var(--color-danger) 88%, #fff);
     }
 
-    .btn-danger:hover {
-        background: rgb(240 86 61 / 0.16);
-        color: var(--color-danger);
+    &:active {
+      background: color-mix(in srgb, var(--color-danger) 88%, #000);
+    }
+  }
+
+  /* A toggle that is on (rotation, mono output, beeps) and a button reporting a problem. */
+  .btn.is-on {
+    background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+    color: var(--color-accent-text);
+  }
+
+  .btn.is-alert {
+    background: rgb(240 86 61 / 0.18);
+    color: var(--color-danger);
+  }
+
+  .chevron {
+    width: 0.625rem;
+    height: 0.625rem;
+    opacity: 0.6;
+  }
+
+  /* Text fields and pop-up buttons. */
+  .field {
+    height: 1.75rem;
+    min-width: 0;
+    padding: 0 0.625rem;
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    color: var(--color-label);
+    font-size: 13px;
+    outline: none;
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+
+    &::placeholder {
+      color: var(--color-label-3);
     }
 
-    /* The filled button of a confirmation that deletes something. */
-    .btn-destructive {
-        background: var(--color-danger);
-        color: #fff;
-
-        &:hover {
-            background: color-mix(in srgb, var(--color-danger) 88%, #fff);
-        }
-
-        &:active {
-            background: color-mix(in srgb, var(--color-danger) 88%, #000);
-        }
+    &:focus {
+      border-color: var(--color-hairline-strong);
+      box-shadow: 0 0 0 2px
+        color-mix(in srgb, var(--color-accent) 55%, transparent);
     }
 
-    /* A toggle that is on (rotation, mono output, beeps) and a button reporting a problem. */
-    .btn.is-on {
-        background: color-mix(in srgb, var(--color-accent) 18%, transparent);
-        color: var(--color-accent-text);
+    &[aria-invalid="true"] {
+      border-color: var(--color-danger);
+      box-shadow: 0 0 0 2px rgb(240 86 61 / 0.3);
     }
 
-    .btn.is-alert {
-        background: rgb(240 86 61 / 0.18);
-        color: var(--color-danger);
+    &:disabled {
+      opacity: 0.4;
+    }
+  }
+
+  select.field {
+    appearance: none;
+    padding-right: 1.75rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ebebf5' stroke-opacity='.6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+    background-position: right 0.5rem center;
+    background-repeat: no-repeat;
+    background-size: 0.75rem;
+  }
+
+  .field-sm {
+    height: 1.5rem;
+    padding: 0 0.5rem;
+    border-radius: var(--radius-control);
+    font-size: 12px;
+  }
+
+  select.field-sm {
+    padding-right: 1.5rem;
+  }
+
+  /* The pop-up list takes the select's translucent fill over white unless options set their own. */
+  select.field option {
+    background: var(--color-surface-2);
+    color: var(--color-label);
+  }
+
+  /* iOS-style switch on a plain checkbox. */
+  .switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 2.375rem;
+    height: 1.375rem;
+    border-radius: 999px;
+    appearance: none;
+    background: var(--color-hairline-strong);
+    transition: background-color 180ms ease;
+
+    &::before {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: calc(1.375rem - 4px);
+      height: calc(1.375rem - 4px);
+      border-radius: 999px;
+      background: #fff;
+      box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+      content: "";
+      transition: translate 180ms ease;
     }
 
-    .chevron {
-        width: 0.625rem;
-        height: 0.625rem;
-        opacity: 0.6;
+    &:checked {
+      background: var(--color-switch);
     }
 
-    /* Text fields and pop-up buttons. */
-    .field {
-        height: 1.75rem;
-        min-width: 0;
-        padding: 0 0.625rem;
-        border: 1px solid var(--color-hairline);
-        border-radius: var(--radius-control);
-        background: var(--color-surface);
-        color: var(--color-label);
-        font-size: 13px;
-        outline: none;
-        transition:
-            border-color 120ms ease,
-            box-shadow 120ms ease;
-
-        &::placeholder {
-            color: var(--color-label-3);
-        }
-
-        &:focus {
-            border-color: var(--color-hairline-strong);
-            box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 55%, transparent);
-        }
-
-        &[aria-invalid='true'] {
-            border-color: var(--color-danger);
-            box-shadow: 0 0 0 2px rgb(240 86 61 / 0.3);
-        }
-
-        &:disabled {
-            opacity: 0.4;
-        }
+    &:checked::before {
+      translate: 1rem 0;
     }
 
-    select.field {
-        appearance: none;
-        padding-right: 1.75rem;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ebebf5' stroke-opacity='.6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
-        background-position: right 0.5rem center;
-        background-repeat: no-repeat;
-        background-size: 0.75rem;
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 2px;
+    }
+  }
+
+  .switch-sm {
+    width: 1.875rem;
+    height: 1.125rem;
+
+    &::before {
+      width: calc(1.125rem - 4px);
+      height: calc(1.125rem - 4px);
     }
 
-    .field-sm {
-        height: 1.5rem;
-        padding: 0 0.5rem;
-        border-radius: var(--radius-control);
-        font-size: 12px;
+    &:checked::before {
+      translate: 0.75rem 0;
+    }
+  }
+
+  .slider {
+    accent-color: var(--color-accent);
+  }
+
+  .progress {
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    appearance: none;
+
+    &::-webkit-progress-bar {
+      background: rgb(255 255 255 / 0.14);
     }
 
-    select.field-sm {
-        padding-right: 1.5rem;
+    &::-webkit-progress-value {
+      border-radius: 999px;
+      background: var(--color-accent);
+      transition: width 200ms ease;
     }
+  }
 
-    /* The pop-up list takes the select's translucent fill over white unless options set their own. */
-    select.field option {
-        background: var(--color-surface-2);
-        color: var(--color-label);
-    }
-
-    /* iOS-style switch on a plain checkbox. */
-    .switch {
-        position: relative;
-        flex-shrink: 0;
-        width: 2.375rem;
-        height: 1.375rem;
-        border-radius: 999px;
-        appearance: none;
-        background: var(--color-hairline-strong);
-        transition: background-color 180ms ease;
-
-        &::before {
-            position: absolute;
-            top: 2px;
-            left: 2px;
-            width: calc(1.375rem - 4px);
-            height: calc(1.375rem - 4px);
-            border-radius: 999px;
-            background: #fff;
-            box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
-            content: '';
-            transition: translate 180ms ease;
-        }
-
-        &:checked {
-            background: var(--color-switch);
-        }
-
-        &:checked::before {
-            translate: 1rem 0;
-        }
-
-        &:focus-visible {
-            outline: 2px solid var(--color-focus);
-            outline-offset: 2px;
-        }
-    }
-
-    .switch-sm {
-        width: 1.875rem;
-        height: 1.125rem;
-
-        &::before {
-            width: calc(1.125rem - 4px);
-            height: calc(1.125rem - 4px);
-        }
-
-        &:checked::before {
-            translate: 0.75rem 0;
-        }
-    }
-
-    .slider {
-        accent-color: var(--color-accent);
-    }
-
-    .progress {
-        height: 4px;
-        overflow: hidden;
-        border-radius: 999px;
-        appearance: none;
-
-        &::-webkit-progress-bar {
-            background: rgb(255 255 255 / 0.14);
-        }
-
-        &::-webkit-progress-value {
-            border-radius: 999px;
-            background: var(--color-accent);
-            transition: width 200ms ease;
-        }
-    }
-
-    /* Floating panels (menus, popovers, toasts): the third surface step with a stronger
+  /* Floating panels (menus, popovers, toasts): the third surface step with a stronger
        hairline. Only a faint shadow, to separate them from the video behind. */
-    .material {
-        border: 1px solid var(--color-hairline-strong);
-        background: var(--color-surface-3);
-        box-shadow: var(--shadow-float);
-        color: var(--color-label);
+  .material {
+    border: 1px solid var(--color-hairline-strong);
+    background: var(--color-surface-3);
+    box-shadow: var(--shadow-float);
+    color: var(--color-label);
+  }
+
+  .menu {
+    min-width: 11rem;
+    padding: 0.25rem;
+    border-radius: var(--radius-panel);
+  }
+
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    height: 1.625rem;
+    padding: 0 0.625rem;
+    border-radius: 5px;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+
+    &:hover,
+    &:focus-visible {
+      background: rgb(255 255 255 / 0.07);
+      outline: none;
+    }
+  }
+
+  .menu-separator {
+    height: 1px;
+    margin: 0.25rem 0.375rem;
+    background: var(--color-hairline-strong);
+  }
+
+  .menu-heading {
+    padding: 0.25rem 0.625rem 0.125rem;
+    color: var(--color-label-3);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  /* Sheets. */
+  .dialog {
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-hairline-strong);
+    border-radius: var(--radius-dialog);
+    background: var(--color-surface);
+    box-shadow: 0 24px 64px rgb(0 0 0 / 0.6);
+    color: var(--color-label);
+    transition:
+      opacity 160ms ease,
+      scale 160ms ease;
+
+    &::backdrop {
+      background: rgb(0 0 0 / 0.64);
     }
 
-    .menu {
-        min-width: 11rem;
-        padding: 0.25rem;
-        border-radius: var(--radius-panel);
+    &[open] {
+      @starting-style {
+        opacity: 0;
+        scale: 0.97;
+      }
     }
+  }
 
-    .menu-item {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        width: 100%;
-        height: 1.625rem;
-        padding: 0 0.625rem;
-        border-radius: 5px;
-        font-size: 13px;
-        text-align: left;
-        white-space: nowrap;
+  .dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+    border-bottom: 1px solid var(--color-hairline);
 
-        &:hover,
-        &:focus-visible {
-            background: rgb(255 255 255 / 0.07);
-            outline: none;
-        }
+    & h2 {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.012em;
     }
+  }
 
-    .menu-separator {
-        height: 1px;
-        margin: 0.25rem 0.375rem;
-        background: var(--color-hairline-strong);
+  .dialog-body {
+    min-height: 0;
+    padding: 1.25rem;
+    overflow: auto;
+  }
+
+  .dialog-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.875rem 1.25rem;
+    border-top: 1px solid var(--color-hairline);
+
+    & .btn {
+      min-width: 5rem;
     }
+  }
 
-    .menu-heading {
-        padding: 0.25rem 0.625rem 0.125rem;
-        color: var(--color-label-3);
-        font-size: 11px;
-        font-weight: 600;
+  /* Inset grouped list, like the Settings app. */
+  .list-group {
+    overflow: hidden;
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface-2);
+
+    & > * + * {
+      border-top: 1px solid var(--color-hairline);
     }
+  }
 
-    /* Sheets. */
-    .dialog {
-        max-width: calc(100vw - 2rem);
-        max-height: calc(100dvh - 2rem);
-        margin: auto;
-        padding: 0;
-        overflow: hidden;
-        border: 1px solid var(--color-hairline-strong);
-        border-radius: var(--radius-dialog);
-        background: var(--color-surface);
-        box-shadow: 0 24px 64px rgb(0 0 0 / 0.6);
-        color: var(--color-label);
-        transition:
-            opacity 160ms ease,
-            scale 160ms ease;
+  .group-title {
+    padding: 0 0.25rem 0.5rem;
+    color: var(--color-label-2);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
 
-        &::backdrop {
-            background: rgb(0 0 0 / 0.64);
-        }
+  .group-row {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.875rem;
+  }
 
-        &[open] {
-            @starting-style {
-                opacity: 0;
-                scale: 0.97;
-            }
-        }
-    }
+  .row-title {
+    font-size: 13px;
+  }
 
-    .dialog-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        padding: 0.75rem 0.75rem 0.75rem 1.25rem;
-        border-bottom: 1px solid var(--color-hairline);
+  .row-detail {
+    margin-top: 1px;
+    color: var(--color-label-2);
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
 
-        & h2 {
-            font-size: 15px;
-            font-weight: 600;
-            letter-spacing: -0.012em;
-        }
-    }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    height: 1.25rem;
+    padding: 0 0.5rem;
+    border-radius: 999px;
+    background: var(--color-surface-2);
+    color: #d0d6e0;
+    font-size: 11px;
+    font-weight: 500;
+  }
 
-    .dialog-body {
-        min-height: 0;
-        padding: 1.25rem;
-        overflow: auto;
-    }
+  .pill-danger {
+    background: rgb(240 86 61 / 0.18);
+    color: var(--color-danger);
+  }
 
-    .dialog-footer {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.5rem;
-        padding: 0.875rem 1.25rem;
-        border-top: 1px solid var(--color-hairline);
-
-        & .btn {
-            min-width: 5rem;
-        }
-    }
-
-    /* Inset grouped list, like the Settings app. */
-    .list-group {
-        overflow: hidden;
-        border: 1px solid var(--color-hairline);
-        border-radius: var(--radius-panel);
-        background: var(--color-surface-2);
-
-        & > * + * {
-            border-top: 1px solid var(--color-hairline);
-        }
-    }
-
-    .group-title {
-        padding: 0 0.25rem 0.5rem;
-        color: var(--color-label-2);
-        font-size: 12px;
-        font-weight: 500;
-        letter-spacing: 0.02em;
-    }
-
-    .group-row {
-        display: flex;
-        align-items: center;
-        gap: 1rem;
-        min-height: 2.75rem;
-        padding: 0.5rem 0.875rem;
-    }
-
-    .row-title {
-        font-size: 13px;
-    }
-
-    .row-detail {
-        margin-top: 1px;
-        color: var(--color-label-2);
-        font-size: 11.5px;
-        line-height: 1.35;
-    }
-
-    .pill {
-        display: inline-flex;
-        align-items: center;
-        height: 1.25rem;
-        padding: 0 0.5rem;
-        border-radius: 999px;
-        background: var(--color-surface-2);
-        color: #d0d6e0;
-        font-size: 11px;
-        font-weight: 500;
-    }
-
-    .pill-danger {
-        background: rgb(240 86 61 / 0.18);
-        color: var(--color-danger);
-    }
-
-    .count-badge {
-        position: absolute;
-        top: -3px;
-        right: -3px;
-        min-width: 1rem;
-        height: 1rem;
-        padding: 0 0.25rem;
-        border-radius: 999px;
-        background: var(--color-danger-strong);
-        box-shadow: 0 0 0 2px var(--color-canvas);
-        color: #fff;
-        font-size: 10px;
-        font-weight: 700;
-        line-height: 1rem;
-        text-align: center;
-    }
+  .count-badge {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 0.25rem;
+    border-radius: 999px;
+    background: var(--color-danger-strong);
+    box-shadow: 0 0 0 2px var(--color-canvas);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1rem;
+    text-align: center;
+  }
 }
 
 /* The header is a toolbar that fades in when the pointer or keyboard focus is in the box.
@@ -572,54 +578,54 @@ main {
    middle, so there the toolbar runs along the top instead. Below 100% it
    shrinks with the box so every button still fits; above 100% it stays at normal size. */
 .box-header {
-    position: absolute;
-    inset: 0;
-    z-index: 30;
-    display: flex;
-    align-items: center;
-    width: fit-content;
-    max-width: calc(100% - 16px);
-    height: 32px;
-    margin: auto;
-    padding: 0 5px;
-    border: 1px solid rgb(255 255 255 / 0.12);
-    border-radius: 999px;
-    background: rgb(12 13 18 / 0.82);
-    box-shadow: 0 4px 16px rgb(0 0 0 / 0.45);
-    backdrop-filter: blur(8px);
-    opacity: 0;
-    transform: scale(0.94);
-    pointer-events: none;
-    transition:
-        opacity 140ms ease,
-        transform 140ms ease;
-    zoom: min(1, var(--box-scale));
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  height: 32px;
+  margin: auto;
+  padding: 0 5px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 999px;
+  background: rgb(12 13 18 / 0.82);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.45);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: scale(0.94);
+  pointer-events: none;
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+  zoom: min(1, var(--box-scale));
 }
 
 /* An empty box has nothing to hear, reload, copy or expand, so its toolbar keeps only drag,
    edit and remove. Edit takes over the auto margin that mute holds in the edit bar. */
-[data-signal='empty']:not(.box-expanded) > .box-header {
-    & > :is(.mute, .solo, .reload, .copy-url, .expand) {
-        display: none;
-    }
+[data-signal="empty"]:not(.box-expanded) > .box-header {
+  & > :is(.mute, .solo, .reload, .copy-url, .expand) {
+    display: none;
+  }
 
-    & > .edit {
-        margin-left: auto;
-    }
+  & > .edit {
+    margin-left: auto;
+  }
 }
 
 article:not(.box-expanded):has(> .box-form:not(.hidden)) > .box-header {
-    bottom: auto;
-    width: auto;
-    max-width: none;
-    height: 28px;
-    margin: 0;
-    padding: 0 4px;
-    border: 0;
-    border-radius: 0;
-    background: rgb(1 1 2 / 0.78);
-    box-shadow: none;
-    backdrop-filter: none;
+  bottom: auto;
+  width: auto;
+  max-width: none;
+  height: 28px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  background: rgb(1 1 2 / 0.78);
+  box-shadow: none;
+  backdrop-filter: none;
 }
 
 /* Keyboard focus keeps the controls up; a mouse click leaves focus on the button, which must
@@ -628,240 +634,240 @@ article:hover .box-header,
 article:has(> .box-header :focus-visible) .box-header,
 article:has(> .box-form:not(.hidden)) .box-header,
 .box-dragging .box-header {
-    opacity: 1;
-    transform: none;
-    pointer-events: auto;
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
 }
 
 .box-expanded > .box-header {
-    zoom: 1;
+  zoom: 1;
 }
 
 /* Name and status sit on the picture, bottom left. */
 .box-chip {
-    position: absolute;
-    bottom: 8px;
-    left: 8px;
-    z-index: 10;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    max-width: calc(100% - 3rem);
-    padding: 3px 8px;
-    border-radius: var(--radius-control);
-    background: rgb(1 1 2 / 0.66);
-    color: var(--color-label);
-    font-size: 12px;
-    line-height: 1.3;
-    pointer-events: none;
-    transition: opacity 120ms ease;
-    /* Shrinks with the box but never below 9px text. */
-    zoom: max(0.75, min(1, var(--box-scale)));
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 3rem);
+  padding: 3px 8px;
+  border-radius: var(--radius-control);
+  background: rgb(1 1 2 / 0.66);
+  color: var(--color-label);
+  font-size: 12px;
+  line-height: 1.3;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+  /* Shrinks with the box but never below 9px text. */
+  zoom: max(0.75, min(1, var(--box-scale)));
 }
 
 /* The player draws its own controls along the bottom while the pointer is over it, so the
    chip steps aside, on an alerting box too: its red border still marks it. */
 article:hover:not(.box-expanded) .box-chip,
 article:has(> .box-form:not(.hidden)) .box-chip {
-    opacity: 0;
+  opacity: 0;
 }
 
 .box-chip > .box-number {
-    color: var(--color-label-2);
-    pointer-events: auto;
+  color: var(--color-label-2);
+  pointer-events: auto;
 }
 
 .box-chip > .box-title {
-    min-width: 0;
-    overflow: hidden;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .box-dot {
-    flex-shrink: 0;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--color-success);
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-success);
 }
 
 /* Green only while playback time is moving; see BoxSignal in app.ts. */
-[data-signal='empty'] .box-dot,
-[data-signal='loading'] .box-dot {
-    background: var(--color-label-3);
+[data-signal="empty"] .box-dot,
+[data-signal="loading"] .box-dot {
+  background: var(--color-label-3);
 }
 
-[data-signal='not-playing'] .box-dot,
-[data-signal='no-video'] .box-dot {
-    background: var(--color-warning);
+[data-signal="not-playing"] .box-dot,
+[data-signal="no-video"] .box-dot {
+  background: var(--color-warning);
 }
 
-[data-signal='failed'] .box-dot,
+[data-signal="failed"] .box-dot,
 .box-alert .box-dot {
-    background: var(--color-danger);
+  background: var(--color-danger);
 }
 
 /* Says in words what the dot says in colour, unless the box is live. */
 .box-state:empty {
-    display: none;
+  display: none;
 }
 
 .box-state {
-    flex-shrink: 0;
-    color: var(--color-label-2);
-    font-weight: 500;
+  flex-shrink: 0;
+  color: var(--color-label-2);
+  font-weight: 500;
 }
 
-[data-signal='not-playing'] .box-state,
-[data-signal='no-video'] .box-state {
-    color: var(--color-warning);
+[data-signal="not-playing"] .box-state,
+[data-signal="no-video"] .box-state {
+  color: var(--color-warning);
 }
 
-[data-signal='failed'] .box-state {
-    color: #ff9a85;
+[data-signal="failed"] .box-state {
+  color: #ff9a85;
 }
 
 .box-alert .box-state {
-    color: rgb(255 255 255 / 0.85);
+  color: rgb(255 255 255 / 0.85);
 }
 
 /* The speaker marks the box you are hearing, next to its name. */
 .box-listen {
-    display: none;
-    flex-shrink: 0;
-    color: var(--color-listen);
+  display: none;
+  flex-shrink: 0;
+  color: var(--color-listen);
 }
 
 .box-unmuted .box-listen {
-    display: inline-flex;
+  display: inline-flex;
 }
 
 .box-alert .box-listen {
-    color: #fff;
+  color: #fff;
 }
 
 /* An alerting box's problems, on one line across the top of the picture. */
 .alert-banner {
-    transition: opacity 120ms ease;
-    overflow: hidden;
-    padding: 4px 10px;
-    background: var(--color-danger-strong);
-    color: #fff;
-    font-size: 11px;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    zoom: min(1, var(--box-scale));
+  transition: opacity 120ms ease;
+  overflow: hidden;
+  padding: 4px 10px;
+  background: var(--color-danger-strong);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  zoom: min(1, var(--box-scale));
 }
 
 /* The player draws controls along its top while the pointer is over it, so the banner
    steps aside like the chip; the red border still marks the box. */
 article:hover:not(.box-expanded) .alert-banner {
-    opacity: 0;
+  opacity: 0;
 }
 
 /* The volume popover sits in the top layer (the toolbar clips overflow) and is
    anchored under the bell so opening it never shifts the toolbar. */
 #alert-sound {
-    anchor-name: --alert-sound;
+  anchor-name: --alert-sound;
 }
 
 .alert-volume-popover {
-    position-anchor: --alert-sound;
-    inset: auto;
-    top: anchor(bottom);
-    left: anchor(center);
-    translate: -50% 0;
-    margin: 6px 0 0;
+  position-anchor: --alert-sound;
+  inset: auto;
+  top: anchor(bottom);
+  left: anchor(center);
+  translate: -50% 0;
+  margin: 6px 0 0;
 }
 
 .alert-volume-popover:popover-open {
-    display: flex;
+  display: flex;
 }
 
 /* The toolbar menus (YouTube, Rotate) work the same way: anchored under their button,
    outside the clipped toolbar. */
 #youtube-menu-button {
-    anchor-name: --youtube-menu;
+  anchor-name: --youtube-menu;
 }
 
 #rotate-toggle {
-    anchor-name: --rotate-menu;
+  anchor-name: --rotate-menu;
 }
 
 #youtube-menu {
-    position-anchor: --youtube-menu;
+  position-anchor: --youtube-menu;
 }
 
 #rotate-menu {
-    position-anchor: --rotate-menu;
+  position-anchor: --rotate-menu;
 }
 
 .toolbar-menu {
-    inset: auto;
-    top: anchor(bottom);
-    left: anchor(left);
-    margin: 6px 0 0;
+  inset: auto;
+  top: anchor(bottom);
+  left: anchor(left);
+  margin: 6px 0 0;
 }
 
 /* Thin separator between groups of toolbar controls. */
 .toolbar-divider {
-    @apply bg-hairline mx-1.5 h-4 w-px shrink-0;
+  @apply bg-hairline mx-1.5 h-4 w-px shrink-0;
 }
 
 .box-tool-btn {
-    @apply text-label-2 hover:text-label mx-px h-5 w-[22px] rounded-[5px] px-0 hover:bg-white/8;
+  @apply text-label-2 hover:text-label mx-px h-5 w-[22px] rounded-[5px] px-0 hover:bg-white/8;
 }
 
 .box-tool-btn.btn-danger:hover {
-    @apply text-danger bg-danger/15;
+  @apply text-danger bg-danger/15;
 }
 
 .box-tool-btn-first {
-    @apply ml-auto;
+  @apply ml-auto;
 }
 
 /* Remove sits apart at the end, so reaching for Edit or Expand cannot hit it. */
 .box-tool-divider {
-    @apply bg-hairline-strong mx-1 h-3.5 w-px shrink-0;
+  @apply bg-hairline-strong mx-1 h-3.5 w-px shrink-0;
 }
 
 .box-tool-btn.is-on {
-    @apply text-listen;
+  @apply text-listen;
 }
 
 .box-header-name {
-    display: none;
+  display: none;
 }
 
 .box-tool-label {
-    display: none;
+  display: none;
 }
 
 /* A small top-edge target stays above webviews, including expanded boxes. */
 :root {
-    --app-header-height: 0px;
+  --app-header-height: 0px;
 }
 
 .app-header-reveal {
-    position: fixed;
-    inset: 0 0 auto;
-    height: 12px;
-    z-index: 200;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 12px;
+  z-index: 200;
 }
 
 /* Slides down on reveal and back up on hide. Visibility waits for the slide-out to finish. */
 .app-header {
-    position: absolute;
-    inset: 0 0 auto;
-    transform: translateY(-100%);
-    visibility: hidden;
-    pointer-events: none;
-    transition:
-        transform 180ms ease-in,
-        visibility 0s linear 180ms;
+  position: absolute;
+  inset: 0 0 auto;
+  transform: translateY(-100%);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 180ms ease-in,
+    visibility 0s linear 180ms;
 }
 
 /* With no boxes there is nothing for it to cover, so it stays shown. */
@@ -869,529 +875,543 @@ article:hover:not(.box-expanded) .alert-banner {
 .app-header-reveal:hover > .app-header,
 .app-header-reveal:has(:focus-visible) > .app-header,
 .app-header-reveal:has([popover]:popover-open, details[open]) > .app-header {
-    transform: translateY(0);
-    visibility: visible;
-    pointer-events: auto;
-    transition:
-        transform 180ms ease-out,
-        visibility 0s;
+  transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    transform 180ms ease-out,
+    visibility 0s;
 }
 
 /* Give toolbar controls a visible surface even before hovering. Keep tally colours
    for active toggles and alerts, and the filled accent for the Add action. */
 .app-header .btn {
-    border: 1px solid var(--color-hairline-strong);
+  border: 1px solid var(--color-hairline-strong);
 }
 
 .app-header .btn:not(.btn-primary, .is-on, .is-alert) {
-    background: var(--color-surface-2);
+  background: var(--color-surface-2);
 }
 
 .app-header .btn:not(.btn-primary, .is-on, .is-alert):hover {
-    border-color: var(--color-label-3);
-    background: var(--color-hairline-strong);
-    color: var(--color-label);
+  border-color: var(--color-label-3);
+  background: var(--color-hairline-strong);
+  color: var(--color-label);
 }
 
 .app-header .btn.btn-danger:not(.btn-primary, .is-on, .is-alert):hover {
-    border-color: var(--color-danger);
-    background: rgb(240 86 61 / 0.16);
-    color: var(--color-danger);
+  border-color: var(--color-danger);
+  background: rgb(240 86 61 / 0.16);
+  color: var(--color-danger);
 }
 
 .app-header .btn.is-on:hover {
-    border-color: var(--color-accent-hover);
-    background: color-mix(in srgb, var(--color-accent) 32%, var(--color-surface));
+  border-color: var(--color-accent-hover);
+  background: color-mix(in srgb, var(--color-accent) 32%, var(--color-surface));
 }
 
-#rotate-toggle[aria-pressed='true'] .switch {
-    background: var(--color-switch);
+#rotate-toggle[aria-pressed="true"] .switch {
+  background: var(--color-switch);
 }
 
-#rotate-toggle[aria-pressed='true'] .switch::before {
-    translate: 0.75rem 0;
+#rotate-toggle[aria-pressed="true"] .switch::before {
+  translate: 0.75rem 0;
 }
 
 .app-header:has(#preset-menu[open]) {
-    z-index: 200;
+  z-index: 200;
 }
 
 /* Wall status chips in the header. */
 .status-chip {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: 6px;
-    height: 1.5rem;
-    padding: 0 0.625rem;
-    border: 1px solid var(--color-hairline);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
-    color: var(--color-label);
-    font-size: 12px;
-    font-weight: 500;
-    white-space: nowrap;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 1.5rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  color: var(--color-label);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 button.status-chip {
-    cursor: pointer;
-    transition:
-        background-color 120ms ease,
-        border-color 120ms ease;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 
-    &:hover {
-        background: var(--color-surface-3);
-    }
+  &:hover {
+    background: var(--color-surface-3);
+  }
 
-    &:focus-visible {
-        outline: 2px solid var(--color-focus);
-        outline-offset: 1px;
-    }
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
 }
 
 .status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--color-label-3);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-label-3);
 }
 
 .status-ok .status-dot {
-    background: var(--color-success);
+  background: var(--color-success);
 }
 
 .status-warn {
-    border-color: color-mix(in srgb, var(--color-warning) 45%, var(--color-hairline));
+  border-color: color-mix(
+    in srgb,
+    var(--color-warning) 45%,
+    var(--color-hairline)
+  );
 }
 
 .status-warn .status-dot {
-    background: var(--color-warning);
+  background: var(--color-warning);
 }
 
 .status-danger {
-    border-color: color-mix(in srgb, var(--color-danger) 50%, var(--color-hairline));
+  border-color: color-mix(
+    in srgb,
+    var(--color-danger) 50%,
+    var(--color-hairline)
+  );
 }
 
 .status-danger .status-dot {
-    background: var(--color-danger);
+  background: var(--color-danger);
 }
 
 .status-idle {
-    color: var(--color-label-2);
+  color: var(--color-label-2);
 }
 
 /* A box the status chips just scrolled to. */
 .box-ping {
-    animation: box-ping 1.4s ease-out;
+  animation: box-ping 1.4s ease-out;
 }
 
 @keyframes box-ping {
-    0% {
-        box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-label) 70%, transparent);
-    }
-    40% {
-        box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-label) 70%, transparent);
-    }
-    100% {
-        box-shadow: 0 0 0 0 transparent;
-    }
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-label) 70%, transparent);
+  }
+  40% {
+    box-shadow: 0 0 0 4px
+      color-mix(in srgb, var(--color-label) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
 }
 
 /* Boxes fade up when they join the wall (a loaded preset staggers them, see render in app.ts)
    and fade down before they go. Opacity and a small transform only: no layout. */
 .box-enter {
-    animation: box-enter 220ms ease-out backwards;
+  animation: box-enter 220ms ease-out backwards;
 }
 
 @keyframes box-enter {
-    from {
-        opacity: 0;
-        transform: translateY(8px) scale(0.97);
-    }
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
 }
 
 .box-leave {
-    pointer-events: none;
-    animation: box-leave 160ms ease-in forwards;
+  pointer-events: none;
+  animation: box-leave 160ms ease-in forwards;
 }
 
 @keyframes box-leave {
-    to {
-        opacity: 0;
-        transform: scale(0.95);
-    }
+  to {
+    opacity: 0;
+    transform: scale(0.95);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .box-enter,
-    .box-leave,
-    .source-detected .source-type {
-        animation: none;
-    }
+  .box-enter,
+  .box-leave,
+  .source-detected .source-type {
+    animation: none;
+  }
 
-    .app-header,
-    .box-header {
-        transition: none !important;
-    }
+  .app-header,
+  .box-header {
+    transition: none !important;
+  }
 }
 
 .gallery-dragging webview {
-    pointer-events: none;
+  pointer-events: none;
 }
 
 .box-dragging {
-    cursor: grabbing;
-    opacity: 0.78;
-    transform: scale(1.03);
-    transition:
-        opacity 120ms ease,
-        transform 120ms ease;
+  cursor: grabbing;
+  opacity: 0.78;
+  transform: scale(1.03);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
 }
 
 .box-dragging .drag-handle,
 .box-dragging .box-number {
-    cursor: grabbing;
+  cursor: grabbing;
 }
 
 /* The box you are hearing. */
 .box-unmuted {
-    outline: 2px solid var(--color-listen);
-    outline-offset: 1px;
+  outline: 2px solid var(--color-listen);
+  outline-offset: 1px;
 }
 
 .box-alert {
-    border-color: var(--color-danger);
-    box-shadow: 0 0 0 1px var(--color-danger);
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 1px var(--color-danger);
 }
 
 .box-alert .box-chip {
-    background: var(--color-danger-strong);
+  background: var(--color-danger-strong);
 }
 
 .box-alert .box-number {
-    color: rgb(255 255 255 / 0.8);
+  color: rgb(255 255 255 / 0.8);
 }
 
 .box-expanded {
-    --expanded-header-height: 36px;
-    position: fixed !important;
-    top: var(--app-header-height, 0px) !important;
-    right: 0 !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    z-index: 35 !important;
-    width: 100vw !important;
-    height: calc(100dvh - var(--app-header-height, 0px)) !important;
-    max-width: none !important;
-    margin: 0 !important;
-    box-sizing: border-box !important;
-    border-width: 1px 0 0 !important;
-    border-radius: 0 !important;
-    outline: none !important;
-    transform: none !important;
+  --expanded-header-height: 36px;
+  position: fixed !important;
+  top: var(--app-header-height, 0px) !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  z-index: 35 !important;
+  width: 100vw !important;
+  height: calc(100dvh - var(--app-header-height, 0px)) !important;
+  max-width: none !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  border-width: 1px 0 0 !important;
+  border-radius: 0 !important;
+  outline: none !important;
+  transform: none !important;
 }
 
 .box-expanded > .viewport {
-    height: calc(100dvh - var(--app-header-height, 0px) - var(--expanded-header-height)) !important;
+  height: calc(
+    100dvh -
+    var(--app-header-height, 0px) -
+    var(--expanded-header-height)
+  ) !important;
 }
 
 /* Expanded, the box fills the window. Its own header names it and offers the way back. */
 .box-expanded > .box-header {
-    position: relative;
-    inset: auto;
-    width: auto;
-    max-width: none;
-    height: var(--expanded-header-height);
-    margin: 0;
-    padding: 0 8px;
-    background: var(--color-surface-2);
-    border: 0;
-    border-bottom: 1px solid var(--color-hairline);
-    border-radius: 0;
-    box-shadow: none;
-    backdrop-filter: none;
-    opacity: 1;
-    pointer-events: auto;
+  position: relative;
+  inset: auto;
+  width: auto;
+  max-width: none;
+  height: var(--expanded-header-height);
+  margin: 0;
+  padding: 0 8px;
+  background: var(--color-surface-2);
+  border: 0;
+  border-bottom: 1px solid var(--color-hairline);
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .box-expanded .drag-handle {
-    display: none;
+  display: none;
 }
 
 .box-expanded .box-header-name {
-    display: block;
-    min-width: 0;
-    overflow: hidden;
-    padding-left: 4px;
-    font-size: 13px;
-    font-weight: 500;
-    text-overflow: ellipsis;
-    white-space: pre;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: pre;
 }
 
 .box-expanded .box-tool-label {
-    display: inline;
+  display: inline;
 }
 
 .box-expanded .box-tool-btn.expand {
-    width: auto;
-    padding: 0 8px;
-    color: var(--color-label);
-    font-size: 12px;
+  width: auto;
+  padding: 0 8px;
+  color: var(--color-label);
+  font-size: 12px;
 }
 
 .box-expanded .box-tool-btn {
-    @apply h-7 w-7 rounded-md;
+  @apply h-7 w-7 rounded-md;
 }
 
 .box-expanded .box-chip {
-    font-size: 13px;
-    zoom: 1;
+  font-size: 13px;
+  zoom: 1;
 }
 
 /* The player is laid out at 160% and scaled to 62.5% in the gallery. Expanded, that is a
    huge scaled layer (a thin seam shows through it) and the player is sized for a small box,
    so draw it at its real size. */
 .box-expanded .player {
-    width: 100%;
-    height: 100%;
-    scale: none;
+  width: 100%;
+  height: 100%;
+  scale: none;
 }
 
 /* The frame is 16:9 in the gallery, so the video fills it at any box size; expanded, it
    fills the screen and the player letterboxes inside it. */
 .box-expanded .player-frame {
-    position: absolute;
-    inset: 0 10px 0 0;
-    margin: 0;
-    aspect-ratio: auto;
+  position: absolute;
+  inset: 0 10px 0 0;
+  margin: 0;
+  aspect-ratio: auto;
 }
 
 .box-expanded > .box-form {
-    inset: calc(var(--expanded-header-height) + 6px) 0 auto;
-    margin: 0 auto;
-    zoom: 1;
+  inset: calc(var(--expanded-header-height) + 6px) 0 auto;
+  margin: 0 auto;
+  zoom: 1;
 }
 
 /* The edit form sits centred on the picture and shrinks with the box, like the header, so
    its buttons are never clipped by a small box. */
 .box-form {
-    position: absolute;
-    inset: 0;
-    z-index: 30;
-    width: 15rem;
-    height: fit-content;
-    max-height: 100%;
-    margin: auto;
-    overflow-y: auto;
-    zoom: min(1, var(--box-scale));
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  width: 15rem;
+  height: fit-content;
+  max-height: 100%;
+  margin: auto;
+  overflow-y: auto;
+  zoom: min(1, var(--box-scale));
 }
 
 /* The source types as a row of platform icons; the radio itself is hidden but focusable. */
 .source-types {
-    display: grid;
-    grid-template-columns: repeat(6, 1fr);
-    gap: 2px;
-    padding: 2px;
-    border: 1px solid var(--color-hairline);
-    border-radius: var(--radius-control);
-    background: var(--color-surface);
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
 }
 
 .source-type {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 1.625rem;
-    border-radius: 4px;
-    color: var(--color-label-2);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.625rem;
+  border-radius: 4px;
+  color: var(--color-label-2);
+  cursor: pointer;
+  transition:
+    background-color 120ms,
+    color 120ms;
+
+  & > input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
     cursor: pointer;
-    transition:
-        background-color 120ms,
-        color 120ms;
+  }
 
-    & > input {
-        position: absolute;
-        inset: 0;
-        margin: 0;
-        opacity: 0;
-        cursor: pointer;
-    }
+  &:hover {
+    background: var(--color-surface-3);
+    color: var(--color-label);
+  }
 
-    &:hover {
-        background: var(--color-surface-3);
-        color: var(--color-label);
-    }
+  &:has(> input:checked) {
+    background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    color: var(--color-accent-text);
+  }
 
-    &:has(> input:checked) {
-        background: color-mix(in srgb, var(--color-accent) 22%, transparent);
-        color: var(--color-accent-text);
-    }
-
-    &:has(> input:focus-visible) {
-        outline: 2px solid var(--color-focus);
-        outline-offset: 1px;
-    }
+  &:has(> input:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
 }
 
 /* The chosen platform's name, at the end of the name field: an unnamed box is called this. */
 .source-type-name {
-    position: absolute;
-    top: 50%;
-    right: 0.5rem;
-    color: var(--color-accent-text);
-    font-size: 11px;
-    pointer-events: none;
-    transform: translateY(-50%);
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  color: var(--color-accent-text);
+  font-size: 11px;
+  pointer-events: none;
+  transform: translateY(-50%);
 }
 
 /* A pasted link's platform lights up for a moment (see showDetectedSource). */
 .source-detected .source-type:has(> input:checked) {
-    animation: source-detected 1.6s ease-out;
+  animation: source-detected 1.6s ease-out;
 }
 
 @keyframes source-detected {
-    0%,
-    40% {
-        background: var(--color-accent);
-        color: var(--color-accent-contrast);
-    }
+  0%,
+  40% {
+    background: var(--color-accent);
+    color: var(--color-accent-contrast);
+  }
 }
 
 /* Static glows and a quiet dot grid give empty boxes texture without animation. */
 .empty-state::before {
-    position: absolute;
-    inset: 0;
-    background:
-        radial-gradient(circle, rgb(166 174 211 / 0.1) 1px, transparent 1px) 0 0 / 24px 24px,
-        radial-gradient(ellipse at 12% 12%, rgb(94 106 210 / 0.18), transparent 60%),
-        radial-gradient(ellipse at 90% 85%, rgb(48 114 133 / 0.14), transparent 55%),
-        #080a10;
-    content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle, rgb(166 174 211 / 0.1) 1px, transparent 1px) 0 0 /
+    24px 24px,
+    radial-gradient(ellipse at 12% 12%, rgb(94 106 210 / 0.18), transparent 60%),
+    radial-gradient(ellipse at 90% 85%, rgb(48 114 133 / 0.14), transparent 55%),
+    #080a10;
+  content: "";
 }
 
 /* The card with the quick ways to start is only for the empty wall. */
 .empty-card {
-    max-width: 100%;
-    padding: 12px 14px;
-    border: 1px solid var(--color-hairline);
-    border-radius: var(--radius-panel);
-    background: rgb(1 1 2 / 0.74);
+  max-width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-panel);
+  background: rgb(1 1 2 / 0.74);
 }
 
 .empty-title {
-    font-size: 13px;
-    font-weight: 500;
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .empty-hint {
-    margin-top: 2px;
-    color: var(--color-label-2);
-    font-size: 11.5px;
+  margin-top: 2px;
+  color: var(--color-label-2);
+  font-size: 11.5px;
 }
 
 .empty-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
-    margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 10px;
 }
 
 .wall-empty .empty-card {
-    padding: 20px 24px;
+  padding: 20px 24px;
 }
 
 .wall-empty .empty-title {
-    font-size: 16px;
+  font-size: 16px;
 }
 
 .wall-empty .empty-hint {
-    margin-top: 4px;
-    font-size: 12.5px;
+  margin-top: 4px;
+  font-size: 12.5px;
 }
 
 .wall-empty .empty-actions {
-    margin-top: 14px;
+  margin-top: 14px;
 }
 
 /* The Alerts panel docks at the right under the toolbar and leaves the wall usable. */
 .alerts-sheet {
-    position: fixed;
-    inset: auto;
-    top: calc(var(--app-header-height, 40px) + 8px);
-    right: 8px;
-    z-index: 100;
-    width: min(36rem, calc(100vw - 1rem));
-    max-height: calc(100dvh - var(--app-header-height, 40px) - 16px);
-    margin: 0;
-    box-shadow: var(--shadow-float);
+  position: fixed;
+  inset: auto;
+  top: calc(var(--app-header-height, 40px) + 8px);
+  right: 8px;
+  z-index: 100;
+  width: min(36rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - var(--app-header-height, 40px) - 16px);
+  margin: 0;
+  box-shadow: var(--shadow-float);
 }
 
 /* Below an expanded box's own header, so its controls stay reachable. */
 body:has(.box-expanded) .alerts-sheet {
-    top: calc(var(--app-header-height, 40px) + 36px + 8px);
-    max-height: calc(100dvh - var(--app-header-height, 40px) - 36px - 16px);
+  top: calc(var(--app-header-height, 40px) + 36px + 8px);
+  max-height: calc(100dvh - var(--app-header-height, 40px) - 36px - 16px);
 }
 
 .alerts-sheet .dialog-body {
-    padding: 0.75rem;
+  padding: 0.75rem;
 }
 
 .alert-row {
-    display: grid;
-    grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0.5rem 0.625rem;
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
 }
 
 .alert-row > .pill {
-    justify-self: start;
+  justify-self: start;
 }
 
 .alert-row-main {
-    min-width: 0;
-    margin: -0.25rem -0.375rem;
-    padding: 0.25rem 0.375rem;
-    border-radius: var(--radius-control);
-    text-align: left;
+  min-width: 0;
+  margin: -0.25rem -0.375rem;
+  padding: 0.25rem 0.375rem;
+  border-radius: var(--radius-control);
+  text-align: left;
 
-    &:not(:disabled):hover {
-        background: rgb(255 255 255 / 0.05);
-    }
+  &:not(:disabled):hover {
+    background: rgb(255 255 255 / 0.05);
+  }
 
-    &:focus-visible {
-        outline: 2px solid var(--color-focus);
-        outline-offset: 0;
-    }
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 0;
+  }
 }
 
 /* Toasts fade in from below. */
 .toast:not(.hidden) {
-    display: flex;
+  display: flex;
 }
 
 .toast {
-    transition:
-        opacity 180ms ease,
-        translate 180ms ease;
+  transition:
+    opacity 180ms ease,
+    translate 180ms ease;
 
-    @starting-style {
-        opacity: 0;
-        translate: 0 6px;
-    }
+  @starting-style {
+    opacity: 0;
+    translate: 0 6px;
+  }
 }
 
 #clipboard-toast-icon {
-    color: var(--color-success);
+  color: var(--color-success);
 }
 
-#clipboard-toast[data-variant='primary'] #clipboard-toast-icon {
-    color: var(--color-accent);
+#clipboard-toast[data-variant="primary"] #clipboard-toast-icon {
+  color: var(--color-accent);
 }
 
-#clipboard-toast[data-variant='error'] #clipboard-toast-icon {
-    color: var(--color-danger);
+#clipboard-toast[data-variant="error"] #clipboard-toast-icon {
+  color: var(--color-danger);
 }

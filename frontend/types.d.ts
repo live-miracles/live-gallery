@@ -1,53 +1,58 @@
-import type { DesktopSource as SharedDesktopSource } from '../shared/guest-protocol.js';
+import type { DesktopSource as SharedDesktopSource } from "../shared/guest-protocol.js";
 
 declare global {
-    type PresetBox = {
-        name: string;
-        type: string;
-        value: string;
+  type PresetBox = {
+    name: string;
+    type: string;
+    value: string;
+  };
+
+  type SavedPreset = {
+    name: string;
+    boxes: PresetBox[];
+  };
+
+  type DesktopSource = SharedDesktopSource;
+
+  interface Window {
+    liveGallery: {
+      guestPreloadUrl: string;
+      setUiZoom: (percent: number) => Promise<number>;
+      getDesktopSources: () => Promise<DesktopSource[]>;
+      selectLocalMediaFile: () => Promise<string | null>;
+      fileUrlForFile: (file: File) => string;
+      copyText: (text: string) => Promise<void>;
+      toggleFullscreen: () => Promise<void>;
+      isFullscreen: () => Promise<boolean>;
+      onFullscreenChange: (
+        callback: (isFullscreen: boolean) => void,
+      ) => () => void;
+      closeWindow: () => Promise<void>;
+      reload: () => Promise<void>;
+      exportPreset: (boxes: PresetBox[]) => Promise<boolean>;
+      readPresetFile: () => Promise<string | null>;
+      readClipboardText: () => Promise<string>;
+      listPresets: () => Promise<SavedPreset[]>;
+      savePreset: (name: string, boxes: PresetBox[]) => Promise<SavedPreset[]>;
+      renamePreset: (
+        oldName: string,
+        newName: string,
+      ) => Promise<SavedPreset[]>;
+      deletePreset: (name: string) => Promise<SavedPreset[]>;
+      onBoxZoomStep: (callback: (direction: -1 | 0 | 1) => void) => () => void;
+      onUpdateAvailable: (callback: (version: string) => void) => () => void;
+      onUpdateProgress: (callback: (progress: number) => void) => () => void;
+      onUpdateReady: (callback: () => void) => () => void;
+      onSignInClosed: (callback: () => void) => () => void;
+      downloadUpdate: () => void;
+      installUpdate: () => void;
     };
-
-    type SavedPreset = {
-        name: string;
-        boxes: PresetBox[];
+    liveGalleryGuest: {
+      getDesktopSources: () => Promise<DesktopSource[]>;
+      connectScreenShareAudio: () => void;
+      rememberScreenShareSource: (source: DesktopSource) => void;
+      notifyScreenShareEnded: () => void;
+      openScreenSharePicker: () => void;
     };
-
-    type DesktopSource = SharedDesktopSource;
-
-    interface Window {
-        liveGallery: {
-            guestPreloadUrl: string;
-            setUiZoom: (percent: number) => Promise<number>;
-            getDesktopSources: () => Promise<DesktopSource[]>;
-            selectLocalMediaFile: () => Promise<string | null>;
-            fileUrlForFile: (file: File) => string;
-            copyText: (text: string) => Promise<void>;
-            toggleFullscreen: () => Promise<void>;
-            isFullscreen: () => Promise<boolean>;
-            onFullscreenChange: (callback: (isFullscreen: boolean) => void) => () => void;
-            closeWindow: () => Promise<void>;
-            reload: () => Promise<void>;
-            exportPreset: (boxes: PresetBox[]) => Promise<boolean>;
-            readPresetFile: () => Promise<string | null>;
-            readClipboardText: () => Promise<string>;
-            listPresets: () => Promise<SavedPreset[]>;
-            savePreset: (name: string, boxes: PresetBox[]) => Promise<SavedPreset[]>;
-            renamePreset: (oldName: string, newName: string) => Promise<SavedPreset[]>;
-            deletePreset: (name: string) => Promise<SavedPreset[]>;
-            onBoxZoomStep: (callback: (direction: -1 | 0 | 1) => void) => () => void;
-            onUpdateAvailable: (callback: (version: string) => void) => () => void;
-            onUpdateProgress: (callback: (progress: number) => void) => () => void;
-            onUpdateReady: (callback: () => void) => () => void;
-            onSignInClosed: (callback: () => void) => () => void;
-            downloadUpdate: () => void;
-            installUpdate: () => void;
-        };
-        liveGalleryGuest: {
-            getDesktopSources: () => Promise<DesktopSource[]>;
-            connectScreenShareAudio: () => void;
-            rememberScreenShareSource: (source: DesktopSource) => void;
-            notifyScreenShareEnded: () => void;
-            openScreenSharePicker: () => void;
-        };
-    }
+  }
 }

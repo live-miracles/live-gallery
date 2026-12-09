@@ -1,103 +1,105 @@
-import { contextBridge, ipcRenderer, webFrame } from 'electron';
+import { contextBridge, ipcRenderer, webFrame } from "electron";
 import type {
-    DesktopSource,
-    GalleryCommand,
-    GuestChannel,
-    GuestMessages,
-    MediaSample,
-    PhaseMetrics,
-} from '../shared/guest-protocol.js';
+  DesktopSource,
+  GalleryCommand,
+  GuestChannel,
+  GuestMessages,
+  MediaSample,
+  PhaseMetrics,
+} from "../shared/guest-protocol.js";
 
 type AudioSampleBuffers = {
-    left: Float32Array<ArrayBuffer>;
-    right: Float32Array<ArrayBuffer>;
+  left: Float32Array<ArrayBuffer>;
+  right: Float32Array<ArrayBuffer>;
 };
 
 type MediaSourceNodes = {
-    source: MediaElementAudioSourceNode;
-    meterSource?: MediaStreamAudioSourceNode;
+  source: MediaElementAudioSourceNode;
+  meterSource?: MediaStreamAudioSourceNode;
 };
 
 // One graph per box. Every audible <video> or <audio> element in the page is a source into
 // it, so the meter reads their mix.
 type AudioTools = {
-    context: AudioContext;
-    splitter: ChannelSplitterNode;
-    analyserL: AnalyserNode;
-    analyserR: AnalyserNode;
-    gain: GainNode;
-    sources: Map<HTMLMediaElement, MediaSourceNodes>;
-    sampleBuffers: AudioSampleBuffers;
+  context: AudioContext;
+  splitter: ChannelSplitterNode;
+  analyserL: AnalyserNode;
+  analyserR: AnalyserNode;
+  gain: GainNode;
+  sources: Map<HTMLMediaElement, MediaSourceNodes>;
+  sampleBuffers: AudioSampleBuffers;
 };
 
 type StreamAudioTools = {
-    context: AudioContext;
-    splitter: ChannelSplitterNode;
-    analyserL: AnalyserNode;
-    analyserR: AnalyserNode;
-    gain: GainNode;
-    source: MediaStreamAudioSourceNode;
-    sampleBuffers: AudioSampleBuffers;
+  context: AudioContext;
+  splitter: ChannelSplitterNode;
+  analyserL: AnalyserNode;
+  analyserR: AnalyserNode;
+  gain: GainNode;
+  source: MediaStreamAudioSourceNode;
+  sampleBuffers: AudioSampleBuffers;
 };
 
 type WebAudioLevels = {
-    left: number;
-    right: number;
-    phase: PhaseMetrics | null;
-    at: number;
+  left: number;
+  right: number;
+  phase: PhaseMetrics | null;
+  at: number;
 };
 
 type WebAudioTapOptions = {
-    mono: boolean;
-    fftSize: number;
-    intervalMs: number;
-    phaseIntervalMs: number;
-    levelEvent: string;
-    controlEvent: string;
+  mono: boolean;
+  fftSize: number;
+  intervalMs: number;
+  phaseIntervalMs: number;
+  levelEvent: string;
+  controlEvent: string;
 };
 
 type CapturableMediaElement = HTMLMediaElement & {
-    captureStream?: () => MediaStream;
+  captureStream?: () => MediaStream;
 };
 
 function sendToHost<C extends GuestChannel>(
-    channel: C,
-    ...payload: GuestMessages[C] extends void ? [] : [GuestMessages[C]]
+  channel: C,
+  ...payload: GuestMessages[C] extends void ? [] : [GuestMessages[C]]
 ): void {
-    ipcRenderer.sendToHost(channel, ...payload);
+  ipcRenderer.sendToHost(channel, ...payload);
 }
 
 function reportError(error: unknown): void {
-    sendToHost('gallery-error', {
-        message: error instanceof Error ? error.message : String(error),
-    });
+  sendToHost("gallery-error", {
+    message: error instanceof Error ? error.message : String(error),
+  });
 }
 
-contextBridge.exposeInMainWorld('liveGalleryGuest', {
-    getDesktopSources: (): Promise<DesktopSource[]> =>
-        ipcRenderer.invoke('gallery:get-desktop-sources') as Promise<DesktopSource[]>,
-    connectScreenShareAudio: (): void => {
-        connectScreenShareAudioFromPage();
-    },
-    rememberScreenShareSource: (source: DesktopSource): void => {
-        sendToHost('gallery-screen-share-source', {
-            id: source.id,
-            name: source.name,
-            displayId: source.displayId,
-        });
-    },
-    notifyScreenShareEnded: (): void => {
-        // The audio channel is a separate device and stays metered, so levels resume when
-        // whatever feeds it (Zoom, say) comes back, without choosing the window again.
-        sendToHost('gallery-screen-share-ended');
-    },
-    openScreenSharePicker: (): void => {
-        sendToHost('gallery-open-screen-share-picker');
-    },
+contextBridge.exposeInMainWorld("liveGalleryGuest", {
+  getDesktopSources: (): Promise<DesktopSource[]> =>
+    ipcRenderer.invoke("gallery:get-desktop-sources") as Promise<
+      DesktopSource[]
+    >,
+  connectScreenShareAudio: (): void => {
+    connectScreenShareAudioFromPage();
+  },
+  rememberScreenShareSource: (source: DesktopSource): void => {
+    sendToHost("gallery-screen-share-source", {
+      id: source.id,
+      name: source.name,
+      displayId: source.displayId,
+    });
+  },
+  notifyScreenShareEnded: (): void => {
+    // The audio channel is a separate device and stays metered, so levels resume when
+    // whatever feeds it (Zoom, say) comes back, without choosing the window again.
+    sendToHost("gallery-screen-share-ended");
+  },
+  openScreenSharePicker: (): void => {
+    sendToHost("gallery-open-screen-share-picker");
+  },
 });
 
 const params = new URLSearchParams(window.location.search);
-const screenShareValue = parseScreenShareValue(params.get('value') ?? '');
+const screenShareValue = parseScreenShareValue(params.get("value") ?? "");
 let audioTools: AudioTools | null = null;
 let streamAudioTools: StreamAudioTools | null = null;
 // Until the app's 'configure' command arrives (on dom-ready): muted, metering on.
@@ -118,11 +120,11 @@ let userInputTrackingStarted = false;
 let webAudioLevels: WebAudioLevels | null = null;
 const boostedMedia = new WeakSet<HTMLMediaElement>();
 // Events between this world and the page's, for the Web Audio tap.
-const WEB_AUDIO_LEVEL_EVENT = 'live-gallery-web-audio-levels';
-const WEB_AUDIO_CONTROL_EVENT = 'live-gallery-web-audio-control';
+const WEB_AUDIO_LEVEL_EVENT = "live-gallery-web-audio-levels";
+const WEB_AUDIO_CONTROL_EVENT = "live-gallery-web-audio-control";
 const WEB_AUDIO_STALE_MS = 500;
 const USER_VOLUME_INPUT_WINDOW_MS = 1500;
-const isScreenShare = window.location.pathname.endsWith('/screen-share.html');
+const isScreenShare = window.location.pathname.endsWith("/screen-share.html");
 let phaseMetricsEnabled = true;
 let lastPhaseMetricsAt = 0;
 // Levels are sample peaks in dBFS, like vMix. Each read covers ~170 ms at 48 kHz, longer
@@ -143,486 +145,516 @@ const MEDIA_RECHECK_MS = 2000;
 const MEDIA_SCAN_MS = 15000;
 
 function parseScreenShareValue(value: string): { micDeviceId: string } {
-    try {
-        const parsed = JSON.parse(value) as { micDeviceId?: unknown };
-        return { micDeviceId: typeof parsed.micDeviceId === 'string' ? parsed.micDeviceId : '' };
-    } catch {
-        return { micDeviceId: '' };
-    }
+  try {
+    const parsed = JSON.parse(value) as { micDeviceId?: unknown };
+    return {
+      micDeviceId:
+        typeof parsed.micDeviceId === "string" ? parsed.micDeviceId : "",
+    };
+  } catch {
+    return { micDeviceId: "" };
+  }
 }
 
 function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => window.setTimeout(resolve, ms));
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 function querySelectorAllShadows<T extends Element>(
-    selector: string,
-    root: ParentNode = document,
+  selector: string,
+  root: ParentNode = document,
 ): T[] {
-    const direct = Array.from(root.querySelectorAll<T>(selector));
-    const shadowResults = Array.from(root.querySelectorAll('*'))
-        .map((element) => element.shadowRoot)
-        .filter((shadowRoot): shadowRoot is ShadowRoot => Boolean(shadowRoot))
-        .flatMap((shadowRoot) => querySelectorAllShadows<T>(selector, shadowRoot));
+  const direct = Array.from(root.querySelectorAll<T>(selector));
+  const shadowResults = Array.from(root.querySelectorAll("*"))
+    .map((element) => element.shadowRoot)
+    .filter((shadowRoot): shadowRoot is ShadowRoot => Boolean(shadowRoot))
+    .flatMap((shadowRoot) => querySelectorAllShadows<T>(selector, shadowRoot));
 
-    return [...direct, ...shadowResults];
+  return [...direct, ...shadowResults];
 }
 
 function findMediaElements(): HTMLMediaElement[] {
-    return querySelectorAllShadows<HTMLMediaElement>('video, audio');
+  return querySelectorAllShadows<HTMLMediaElement>("video, audio");
 }
 
 function isPlaying(media: HTMLMediaElement): boolean {
-    return !media.paused && !media.ended;
+  return !media.paused && !media.ended;
 }
 
 // A muted element (a decorative looping video, say) makes no sound, so it never counts.
 function isAudiblyPlaying(media: HTMLMediaElement): boolean {
-    return isPlaying(media) && !media.muted && media.volume > 0;
+  return isPlaying(media) && !media.muted && media.volume > 0;
 }
 
 // The element the box's health checks follow: one that is making sound, else one that is
 // playing, else the first in the page.
-function pickMedia(candidates: HTMLMediaElement[]): HTMLMediaElement | undefined {
-    return candidates.find(isAudiblyPlaying) ?? candidates.find(isPlaying) ?? candidates[0];
+function pickMedia(
+  candidates: HTMLMediaElement[],
+): HTMLMediaElement | undefined {
+  return (
+    candidates.find(isAudiblyPlaying) ??
+    candidates.find(isPlaying) ??
+    candidates[0]
+  );
 }
 
 async function waitForVideo(): Promise<HTMLMediaElement | null> {
-    for (let attempt = 0; attempt < 120; attempt += 1) {
-        const media = pickMedia(findMediaElements());
-        if (media) {
-            return media;
-        }
-        await sleep(500);
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const media = pickMedia(findMediaElements());
+    if (media) {
+      return media;
     }
+    await sleep(500);
+  }
 
-    return null;
+  return null;
 }
 
 function createTools(): AudioTools | null {
-    try {
-        const context = new AudioContext();
-        const { splitter, analyserL, analyserR } = createMeterNodes(context);
-        const gain = context.createGain();
-        gain.connect(context.destination);
+  try {
+    const context = new AudioContext();
+    const { splitter, analyserL, analyserR } = createMeterNodes(context);
+    const gain = context.createGain();
+    gain.connect(context.destination);
 
-        return {
-            context,
-            splitter,
-            analyserL,
-            analyserR,
-            gain,
-            sources: new Map(),
-            sampleBuffers: createSampleBuffers(),
-        };
-    } catch (error) {
-        reportError(error);
-        return null;
-    }
+    return {
+      context,
+      splitter,
+      analyserL,
+      analyserR,
+      gain,
+      sources: new Map(),
+      sampleBuffers: createSampleBuffers(),
+    };
+  } catch (error) {
+    reportError(error);
+    return null;
+  }
 }
 
 // Throws if the element cannot be routed, e.g. the page already built its own Web Audio
 // graph on it.
 function addMediaSource(tools: AudioTools, media: HTMLMediaElement): void {
-    let nodes = tools.sources.get(media);
-    if (!nodes) {
-        const source = tools.context.createMediaElementSource(media);
-        source.connect(tools.splitter);
-        source.connect(tools.gain);
-        nodes = { source };
-        tools.sources.set(media, nodes);
-    }
+  let nodes = tools.sources.get(media);
+  if (!nodes) {
+    const source = tools.context.createMediaElementSource(media);
+    source.connect(tools.splitter);
+    source.connect(tools.gain);
+    nodes = { source };
+    tools.sources.set(media, nodes);
+  }
 
-    attachCapturedMeterSource(tools, media, nodes);
+  attachCapturedMeterSource(tools, media, nodes);
 }
 
 function attachCapturedMeterSource(
-    tools: AudioTools,
-    media: HTMLMediaElement,
-    nodes: MediaSourceNodes,
+  tools: AudioTools,
+  media: HTMLMediaElement,
+  nodes: MediaSourceNodes,
 ): void {
-    if (nodes.meterSource || !media.currentSrc.startsWith('file:')) {
-        return;
-    }
+  if (nodes.meterSource || !media.currentSrc.startsWith("file:")) {
+    return;
+  }
 
-    const stream = (media as CapturableMediaElement).captureStream?.();
-    if (!stream) {
-        return;
-    }
+  const stream = (media as CapturableMediaElement).captureStream?.();
+  if (!stream) {
+    return;
+  }
 
-    if (stream.getAudioTracks().length === 0) {
-        return;
-    }
+  if (stream.getAudioTracks().length === 0) {
+    return;
+  }
 
-    const meterSource = tools.context.createMediaStreamSource(stream);
-    try {
-        nodes.source.disconnect(tools.splitter);
-    } catch {}
-    meterSource.connect(tools.splitter);
-    nodes.meterSource = meterSource;
+  const meterSource = tools.context.createMediaStreamSource(stream);
+  try {
+    nodes.source.disconnect(tools.splitter);
+  } catch {}
+  meterSource.connect(tools.splitter);
+  nodes.meterSource = meterSource;
 }
 
 function createMeterNodes(context: AudioContext): {
-    splitter: ChannelSplitterNode;
-    analyserL: AnalyserNode;
-    analyserR: AnalyserNode;
+  splitter: ChannelSplitterNode;
+  analyserL: AnalyserNode;
+  analyserR: AnalyserNode;
 } {
-    const splitter = context.createChannelSplitter(2);
-    const analyserL = context.createAnalyser();
-    const analyserR = context.createAnalyser();
-    analyserL.fftSize = LEVEL_FFT_SIZE;
-    analyserR.fftSize = LEVEL_FFT_SIZE;
-    splitter.connect(analyserL, 0);
-    splitter.connect(analyserR, 1);
-    return { splitter, analyserL, analyserR };
+  const splitter = context.createChannelSplitter(2);
+  const analyserL = context.createAnalyser();
+  const analyserR = context.createAnalyser();
+  analyserL.fftSize = LEVEL_FFT_SIZE;
+  analyserR.fftSize = LEVEL_FFT_SIZE;
+  splitter.connect(analyserL, 0);
+  splitter.connect(analyserR, 1);
+  return { splitter, analyserL, analyserR };
 }
 
 function createSampleBuffers(): AudioSampleBuffers {
-    return {
-        left: new Float32Array(LEVEL_FFT_SIZE),
-        right: new Float32Array(LEVEL_FFT_SIZE),
-    };
+  return {
+    left: new Float32Array(LEVEL_FFT_SIZE),
+    right: new Float32Array(LEVEL_FFT_SIZE),
+  };
 }
 
 function readTimeDomain(
-    analyser: AnalyserNode,
-    data: Float32Array<ArrayBuffer>,
+  analyser: AnalyserNode,
+  data: Float32Array<ArrayBuffer>,
 ): Float32Array<ArrayBuffer> {
-    analyser.getFloatTimeDomainData(data);
-    return data;
+  analyser.getFloatTimeDomainData(data);
+  return data;
 }
 
 function calculatePeakDb(data: Float32Array<ArrayBuffer>): number {
-    let peak = 0;
-    for (let index = 0; index < data.length; index += 1) {
-        const sample = Math.abs(data[index] ?? 0);
-        if (sample > peak) {
-            peak = sample;
-        }
+  let peak = 0;
+  for (let index = 0; index < data.length; index += 1) {
+    const sample = Math.abs(data[index] ?? 0);
+    if (sample > peak) {
+      peak = sample;
     }
+  }
 
-    return 20 * Math.log10(peak + 1e-10);
+  return 20 * Math.log10(peak + 1e-10);
 }
 
 function calculatePhaseMetrics(
-    left: Float32Array<ArrayBuffer>,
-    right: Float32Array<ArrayBuffer>,
+  left: Float32Array<ArrayBuffer>,
+  right: Float32Array<ArrayBuffer>,
 ): PhaseMetrics | null {
-    const length = Math.min(left.length, right.length);
-    if (length === 0) {
-        return null;
-    }
+  const length = Math.min(left.length, right.length);
+  if (length === 0) {
+    return null;
+  }
 
-    let sumLeft = 0;
-    let sumRight = 0;
-    let sumLeftSquared = 0;
-    let sumRightSquared = 0;
-    let sumLeftRight = 0;
-    let sumMidSquared = 0;
+  let sumLeft = 0;
+  let sumRight = 0;
+  let sumLeftSquared = 0;
+  let sumRightSquared = 0;
+  let sumLeftRight = 0;
+  let sumMidSquared = 0;
 
-    for (let index = 0; index < length; index += 1) {
-        const leftSample = left[index] ?? 0;
-        const rightSample = right[index] ?? 0;
-        sumLeft += leftSample;
-        sumRight += rightSample;
-        sumLeftSquared += leftSample * leftSample;
-        sumRightSquared += rightSample * rightSample;
-        sumLeftRight += leftSample * rightSample;
-        sumMidSquared += ((leftSample + rightSample) / 2) ** 2;
-    }
+  for (let index = 0; index < length; index += 1) {
+    const leftSample = left[index] ?? 0;
+    const rightSample = right[index] ?? 0;
+    sumLeft += leftSample;
+    sumRight += rightSample;
+    sumLeftSquared += leftSample * leftSample;
+    sumRightSquared += rightSample * rightSample;
+    sumLeftRight += leftSample * rightSample;
+    sumMidSquared += ((leftSample + rightSample) / 2) ** 2;
+  }
 
-    const meanLeft = sumLeft / length;
-    const meanRight = sumRight / length;
-    const leftVariance = sumLeftSquared / length - meanLeft * meanLeft;
-    const rightVariance = sumRightSquared / length - meanRight * meanRight;
-    const covariance = sumLeftRight / length - meanLeft * meanRight;
-    const leftRms = Math.sqrt(sumLeftSquared / length);
-    const rightRms = Math.sqrt(sumRightSquared / length);
+  const meanLeft = sumLeft / length;
+  const meanRight = sumRight / length;
+  const leftVariance = sumLeftSquared / length - meanLeft * meanLeft;
+  const rightVariance = sumRightSquared / length - meanRight * meanRight;
+  const covariance = sumLeftRight / length - meanLeft * meanRight;
+  const leftRms = Math.sqrt(sumLeftSquared / length);
+  const rightRms = Math.sqrt(sumRightSquared / length);
 
-    if (
-        leftVariance <= Number.EPSILON ||
-        rightVariance <= Number.EPSILON ||
-        leftRms < PHASE_MIN_SIGNAL_RMS ||
-        rightRms < PHASE_MIN_SIGNAL_RMS
-    ) {
-        return null;
-    }
+  if (
+    leftVariance <= Number.EPSILON ||
+    rightVariance <= Number.EPSILON ||
+    leftRms < PHASE_MIN_SIGNAL_RMS ||
+    rightRms < PHASE_MIN_SIGNAL_RMS
+  ) {
+    return null;
+  }
 
-    const db = (value: number): number => 20 * Math.log10(value + 1e-10);
-    const correlation = covariance / Math.sqrt(leftVariance * rightVariance);
-    const monoRms = Math.sqrt(sumMidSquared / length);
-    const monoLossDb = db(monoRms) - (db(leftRms) + db(rightRms)) / 2;
+  const db = (value: number): number => 20 * Math.log10(value + 1e-10);
+  const correlation = covariance / Math.sqrt(leftVariance * rightVariance);
+  const monoRms = Math.sqrt(sumMidSquared / length);
+  const monoLossDb = db(monoRms) - (db(leftRms) + db(rightRms)) / 2;
 
-    return { correlation, monoLossDb };
+  return { correlation, monoLossDb };
 }
 
 function resumeContext(context: AudioContext): void {
-    context.resume().catch((error: unknown) => {
-        reportError(error);
-    });
+  context.resume().catch((error: unknown) => {
+    reportError(error);
+  });
 }
 
 function applyOutputChannels(gain: GainNode): void {
-    // A 1-channel explicit node downmixes stereo to (L + R) / 2; the destination
-    // then upmixes it back so both speakers carry the same mono signal.
-    gain.channelCountMode = monoOutput ? 'explicit' : 'max';
-    gain.channelCount = monoOutput ? 1 : 2;
+  // A 1-channel explicit node downmixes stereo to (L + R) / 2; the destination
+  // then upmixes it back so both speakers carry the same mono signal.
+  gain.channelCountMode = monoOutput ? "explicit" : "max";
+  gain.channelCount = monoOutput ? 1 : 2;
 }
 
 function applyMute(): void {
-    if (audioTools) {
-        applyOutputChannels(audioTools.gain);
-        audioTools.gain.gain.value = muted ? 0 : 1;
-        resumeContext(audioTools.context);
-    }
+  if (audioTools) {
+    applyOutputChannels(audioTools.gain);
+    audioTools.gain.gain.value = muted ? 0 : 1;
+    resumeContext(audioTools.context);
+  }
 
-    if (streamAudioTools) {
-        applyOutputChannels(streamAudioTools.gain);
-        streamAudioTools.gain.gain.value = muted ? 0 : 1;
-        resumeContext(streamAudioTools.context);
-    }
+  if (streamAudioTools) {
+    applyOutputChannels(streamAudioTools.gain);
+    streamAudioTools.gain.gain.value = muted ? 0 : 1;
+    resumeContext(streamAudioTools.context);
+  }
 
-    window.dispatchEvent(
-        new CustomEvent(WEB_AUDIO_CONTROL_EVENT, { detail: { muted, mono: monoOutput } }),
-    );
+  window.dispatchEvent(
+    new CustomEvent(WEB_AUDIO_CONTROL_EVENT, {
+      detail: { muted, mono: monoOutput },
+    }),
+  );
 }
 
 // Levels of the page's own Web Audio output, read by the tap in the page's world (see
 // installWebAudioTap). Older than this and the page has gone quiet.
 function currentWebAudioLevels(): WebAudioLevels | null {
-    return webAudioLevels && performance.now() - webAudioLevels.at < WEB_AUDIO_STALE_MS
-        ? webAudioLevels
-        : null;
+  return webAudioLevels &&
+    performance.now() - webAudioLevels.at < WEB_AUDIO_STALE_MS
+    ? webAudioLevels
+    : null;
 }
 
 function emitLevels(): void {
-    const tools = streamAudioTools ?? audioTools;
-    const webLevels = currentWebAudioLevels();
-    if ((tools || webLevels) && levelsEnabled) {
-        const now = performance.now();
-        const shouldReadPhaseMetrics =
-            phaseMetricsEnabled && now - lastPhaseMetricsAt >= PHASE_METRICS_INTERVAL_MS;
-        let left = -Infinity;
-        let right = -Infinity;
-        let phaseMetrics: PhaseMetrics | null = null;
-        if (tools) {
-            const leftSamples = readTimeDomain(tools.analyserL, tools.sampleBuffers.left);
-            const rightSamples = readTimeDomain(tools.analyserR, tools.sampleBuffers.right);
-            left = calculatePeakDb(leftSamples);
-            right = calculatePeakDb(rightSamples);
-            if (shouldReadPhaseMetrics) {
-                phaseMetrics = calculatePhaseMetrics(leftSamples, rightSamples);
-            }
-        }
-        // The meter shows the loudest of the page's elements and its Web Audio output. Stereo
-        // phase comes from the elements, or from Web Audio when only that has a signal.
-        if (webLevels) {
-            left = Math.max(left, webLevels.left);
-            right = Math.max(right, webLevels.right);
-            if (shouldReadPhaseMetrics && !phaseMetrics) {
-                phaseMetrics = webLevels.phase;
-            }
-        }
-        if (shouldReadPhaseMetrics) {
-            lastPhaseMetricsAt = now;
-        }
-        if (!phaseMetricsEnabled) {
-            sendToHost('gallery-level', { left, right, phase: null });
-        } else if (shouldReadPhaseMetrics) {
-            sendToHost('gallery-level', { left, right, phase: phaseMetrics });
-        } else {
-            sendToHost('gallery-level', { left, right });
-        }
+  const tools = streamAudioTools ?? audioTools;
+  const webLevels = currentWebAudioLevels();
+  if ((tools || webLevels) && levelsEnabled) {
+    const now = performance.now();
+    const shouldReadPhaseMetrics =
+      phaseMetricsEnabled &&
+      now - lastPhaseMetricsAt >= PHASE_METRICS_INTERVAL_MS;
+    let left = -Infinity;
+    let right = -Infinity;
+    let phaseMetrics: PhaseMetrics | null = null;
+    if (tools) {
+      const leftSamples = readTimeDomain(
+        tools.analyserL,
+        tools.sampleBuffers.left,
+      );
+      const rightSamples = readTimeDomain(
+        tools.analyserR,
+        tools.sampleBuffers.right,
+      );
+      left = calculatePeakDb(leftSamples);
+      right = calculatePeakDb(rightSamples);
+      if (shouldReadPhaseMetrics) {
+        phaseMetrics = calculatePhaseMetrics(leftSamples, rightSamples);
+      }
     }
+    // The meter shows the loudest of the page's elements and its Web Audio output. Stereo
+    // phase comes from the elements, or from Web Audio when only that has a signal.
+    if (webLevels) {
+      left = Math.max(left, webLevels.left);
+      right = Math.max(right, webLevels.right);
+      if (shouldReadPhaseMetrics && !phaseMetrics) {
+        phaseMetrics = webLevels.phase;
+      }
+    }
+    if (shouldReadPhaseMetrics) {
+      lastPhaseMetricsAt = now;
+    }
+    if (!phaseMetricsEnabled) {
+      sendToHost("gallery-level", { left, right, phase: null });
+    } else if (shouldReadPhaseMetrics) {
+      sendToHost("gallery-level", { left, right, phase: phaseMetrics });
+    } else {
+      sendToHost("gallery-level", { left, right });
+    }
+  }
 
-    window.setTimeout(emitLevels, LEVEL_INTERVAL_MS);
+  window.setTimeout(emitLevels, LEVEL_INTERVAL_MS);
 }
 
 function startLevelLoop(): void {
-    if (emitLevelsStarted) {
-        return;
-    }
+  if (emitLevelsStarted) {
+    return;
+  }
 
-    emitLevelsStarted = true;
-    emitLevels();
+  emitLevelsStarted = true;
+  emitLevels();
 }
 
 function getCleanMicConstraints(deviceId: string): MediaTrackConstraints {
-    return {
-        deviceId: { exact: deviceId },
-        autoGainControl: false,
-        echoCancellation: false,
-        noiseSuppression: false,
-        channelCount: 2,
-    };
+  return {
+    deviceId: { exact: deviceId },
+    autoGainControl: false,
+    echoCancellation: false,
+    noiseSuppression: false,
+    channelCount: 2,
+  };
 }
 
 async function connectSelectedScreenShareMic(): Promise<void> {
-    if (!isScreenShare || selectedMicStream) {
-        return;
-    }
+  if (!isScreenShare || selectedMicStream) {
+    return;
+  }
 
-    const deviceId = screenShareValue.micDeviceId;
-    if (!deviceId) {
-        return;
-    }
+  const deviceId = screenShareValue.micDeviceId;
+  if (!deviceId) {
+    return;
+  }
 
-    try {
-        selectedMicStream = await navigator.mediaDevices.getUserMedia({
-            audio: getCleanMicConstraints(deviceId),
-            video: false,
-        });
-        connectScreenShareAudio(selectedMicStream);
-    } catch (error) {
-        reportError(error);
-    }
+  try {
+    selectedMicStream = await navigator.mediaDevices.getUserMedia({
+      audio: getCleanMicConstraints(deviceId),
+      video: false,
+    });
+    connectScreenShareAudio(selectedMicStream);
+  } catch (error) {
+    reportError(error);
+  }
 }
 
 function connectScreenShareAudio(stream: MediaStream): void {
-    const audioTracks = stream.getAudioTracks();
-    if (audioTracks.length === 0) {
-        return;
-    }
+  const audioTracks = stream.getAudioTracks();
+  if (audioTracks.length === 0) {
+    return;
+  }
 
-    disconnectScreenShareAudio();
+  disconnectScreenShareAudio();
 
-    try {
-        const context = new AudioContext();
-        const source = context.createMediaStreamSource(new MediaStream(audioTracks));
-        const { splitter, analyserL, analyserR } = createMeterNodes(context);
-        const gain = context.createGain();
+  try {
+    const context = new AudioContext();
+    const source = context.createMediaStreamSource(
+      new MediaStream(audioTracks),
+    );
+    const { splitter, analyserL, analyserR } = createMeterNodes(context);
+    const gain = context.createGain();
 
-        source.connect(splitter);
-        source.connect(gain);
-        gain.connect(context.destination);
+    source.connect(splitter);
+    source.connect(gain);
+    gain.connect(context.destination);
 
-        streamAudioTools = {
-            context,
-            source,
-            splitter,
-            analyserL,
-            analyserR,
-            gain,
-            sampleBuffers: createSampleBuffers(),
-        };
-        applyMute();
-        startLevelLoop();
-    } catch (error) {
-        reportError(error);
-    }
+    streamAudioTools = {
+      context,
+      source,
+      splitter,
+      analyserL,
+      analyserR,
+      gain,
+      sampleBuffers: createSampleBuffers(),
+    };
+    applyMute();
+    startLevelLoop();
+  } catch (error) {
+    reportError(error);
+  }
 }
 
 // Tears down the meter graph only. The selected audio device stays open for the life of
 // the page, so the meter can be rebuilt from it.
 function disconnectScreenShareAudio(): void {
-    streamAudioTools?.source.disconnect();
-    streamAudioTools?.gain.disconnect();
-    streamAudioTools?.context.close().catch(() => {});
-    streamAudioTools = null;
+  streamAudioTools?.source.disconnect();
+  streamAudioTools?.gain.disconnect();
+  streamAudioTools?.context.close().catch(() => {});
+  streamAudioTools = null;
 }
 
 function connectScreenShareAudioFromPage(): void {
-    const media = findMediaElements()[0];
-    const stream = media?.srcObject;
-    if (!(stream instanceof MediaStream)) {
-        return;
-    }
+  const media = findMediaElements()[0];
+  const stream = media?.srcObject;
+  if (!(stream instanceof MediaStream)) {
+    return;
+  }
 
-    media.muted = true;
-    media.volume = 0;
-    connectScreenShareAudio(stream);
+  media.muted = true;
+  media.volume = 0;
+  connectScreenShareAudio(stream);
 }
 
 function noteUserInput(): void {
-    lastUserInputAt = performance.now();
+  lastUserInputAt = performance.now();
 }
 
 function startUserInputTracking(): void {
-    if (userInputTrackingStarted) {
-        return;
-    }
+  if (userInputTrackingStarted) {
+    return;
+  }
 
-    userInputTrackingStarted = true;
-    const note = (event: Event): void => {
-        if (event.isTrusted) {
-            noteUserInput();
-        }
-    };
-    const notePointerMove = (event: PointerEvent): void => {
-        // Dragging the player's volume slider keeps changing the volume while the button is held.
-        if (event.isTrusted && event.buttons !== 0) {
-            noteUserInput();
-        }
-    };
-    for (const type of ['pointerdown', 'pointerup', 'keydown', 'wheel', 'touchstart']) {
-        window.addEventListener(type, note, { capture: true, passive: true });
+  userInputTrackingStarted = true;
+  const note = (event: Event): void => {
+    if (event.isTrusted) {
+      noteUserInput();
     }
-    window.addEventListener('pointermove', notePointerMove, { capture: true, passive: true });
+  };
+  const notePointerMove = (event: PointerEvent): void => {
+    // Dragging the player's volume slider keeps changing the volume while the button is held.
+    if (event.isTrusted && event.buttons !== 0) {
+      noteUserInput();
+    }
+  };
+  for (const type of [
+    "pointerdown",
+    "pointerup",
+    "keydown",
+    "wheel",
+    "touchstart",
+  ]) {
+    window.addEventListener(type, note, { capture: true, passive: true });
+  }
+  window.addEventListener("pointermove", notePointerMove, {
+    capture: true,
+    passive: true,
+  });
 }
 
 // The YouTube player keeps its own volume (restored from its saved level) and reapplies it to
 // the media element, so the element alone is not enough: raise the player's level as well.
 // The player object lives in the page's world, which this isolated preload cannot call.
 function raiseYouTubePlayerVolume(): void {
-    webFrame
-        .executeJavaScript(
-            `(() => {
+  webFrame
+    .executeJavaScript(
+      `(() => {
                 const player = document.getElementById('movie_player');
                 if (player?.getVolume && (player.getVolume() < 100 || player.isMuted())) {
                     player.unMute();
                     player.setVolume(100);
                 }
             })()`,
-        )
-        .catch(() => {});
+    )
+    .catch(() => {});
 }
 
 function raiseMediaVolume(media: HTMLMediaElement): void {
-    media.muted = false;
-    media.volume = 1;
-    raiseYouTubePlayerVolume();
+  media.muted = false;
+  media.volume = 1;
+  raiseYouTubePlayerVolume();
 }
 
 // The embedded player often starts quiet (it restores its own saved level, or autoplays
 // muted). Lift it to full and keep lifting any change the page makes on its own, until the
 // user changes the volume through the player's own controls; after that it is theirs.
 function keepMediaAudibleForMeter(media: HTMLMediaElement): void {
-    media.autoplay = true;
-    raiseMediaVolume(media);
+  media.autoplay = true;
+  raiseMediaVolume(media);
 
-    if (boostedMedia.has(media)) {
-        return;
+  if (boostedMedia.has(media)) {
+    return;
+  }
+
+  boostedMedia.add(media);
+  startUserInputTracking();
+  let userAdjusted = false;
+  media.addEventListener("volumechange", () => {
+    if (performance.now() - lastUserInputAt < USER_VOLUME_INPUT_WINDOW_MS) {
+      userAdjusted = true;
+    } else if (!userAdjusted && (media.muted || media.volume !== 1)) {
+      raiseMediaVolume(media);
     }
-
-    boostedMedia.add(media);
-    startUserInputTracking();
-    let userAdjusted = false;
-    media.addEventListener('volumechange', () => {
-        if (performance.now() - lastUserInputAt < USER_VOLUME_INPUT_WINDOW_MS) {
-            userAdjusted = true;
-        } else if (!userAdjusted && (media.muted || media.volume !== 1)) {
-            raiseMediaVolume(media);
-        }
-    });
-    // The player can reapply its saved level without touching the element's volume.
-    const timer = window.setInterval(() => {
-        if (userAdjusted) {
-            window.clearInterval(timer);
-        } else {
-            raiseYouTubePlayerVolume();
-        }
-    }, 1000);
+  });
+  // The player can reapply its saved level without touching the element's volume.
+  const timer = window.setInterval(() => {
+    if (userAdjusted) {
+      window.clearInterval(timer);
+    } else {
+      raiseYouTubePlayerVolume();
+    }
+  }, 1000);
 }
 
 // Elements the page removed are dead; release their nodes.
 function dropRemovedMedia(tools: AudioTools): void {
-    for (const [media, nodes] of tools.sources) {
-        if (!media.isConnected) {
-            nodes.meterSource?.disconnect();
-            nodes.source.disconnect();
-            tools.sources.delete(media);
-        }
+  for (const [media, nodes] of tools.sources) {
+    if (!media.isConnected) {
+      nodes.meterSource?.disconnect();
+      nodes.source.disconnect();
+      tools.sources.delete(media);
     }
+  }
 }
 
 // Elements that could not be routed are not retried every check.
@@ -630,73 +662,85 @@ const unroutableMedia = new WeakSet<HTMLMediaElement>();
 
 // Any other element in the page that starts making sound joins the meter. Routing happens
 // only then, since a routed element can no longer play through the page's own output.
-function routeAudibleMedia(tools: AudioTools, candidates: HTMLMediaElement[]): void {
-    for (const media of candidates) {
-        if (tools.sources.has(media) || unroutableMedia.has(media) || !isAudiblyPlaying(media)) {
-            continue;
-        }
-
-        try {
-            addMediaSource(tools, media);
-        } catch {
-            unroutableMedia.add(media);
-        }
+function routeAudibleMedia(
+  tools: AudioTools,
+  candidates: HTMLMediaElement[],
+): void {
+  for (const media of candidates) {
+    if (
+      tools.sources.has(media) ||
+      unroutableMedia.has(media) ||
+      !isAudiblyPlaying(media)
+    ) {
+      continue;
     }
+
+    try {
+      addMediaSource(tools, media);
+    } catch {
+      unroutableMedia.add(media);
+    }
+  }
 }
 
 function connectMedia(media: HTMLMediaElement): void {
-    if (isScreenShare) {
-        return;
-    }
+  if (isScreenShare) {
+    return;
+  }
 
-    keepMediaAudibleForMeter(media);
-    connectedElement = media;
-    connectedStream = media.srcObject instanceof MediaStream ? media.srcObject : null;
-    audioTools ??= createTools();
-    if (audioTools) {
-        try {
-            addMediaSource(audioTools, media);
-        } catch (error) {
-            reportError(error);
-        }
+  keepMediaAudibleForMeter(media);
+  connectedElement = media;
+  connectedStream =
+    media.srcObject instanceof MediaStream ? media.srcObject : null;
+  audioTools ??= createTools();
+  if (audioTools) {
+    try {
+      addMediaSource(audioTools, media);
+    } catch (error) {
+      reportError(error);
     }
-    applyMute();
-    startLevelLoop();
+  }
+  applyMute();
+  startLevelLoop();
 }
 
 function watchMedia(media: HTMLMediaElement): void {
-    watchedMedia = media;
-    switchHealthMedia = startMediaSampling(media);
+  watchedMedia = media;
+  switchHealthMedia = startMediaSampling(media);
 
-    if (isScreenShare) {
-        window.addEventListener('live-gallery-media-ready', connectScreenShareAudioFromPage);
-        return;
+  if (isScreenShare) {
+    window.addEventListener(
+      "live-gallery-media-ready",
+      connectScreenShareAudioFromPage,
+    );
+    return;
+  }
+
+  connectMedia(media);
+  window.addEventListener("live-gallery-media-ready", () => {
+    if (watchedMedia) {
+      connectMedia(watchedMedia);
     }
-
-    connectMedia(media);
-    window.addEventListener('live-gallery-media-ready', () => {
-        if (watchedMedia) {
-            connectMedia(watchedMedia);
-        }
-    });
-    window.setInterval(() => {
-        if (
-            watchedMedia &&
-            (!watchedMedia.isConnected || performance.now() - lastMediaScanAt >= MEDIA_SCAN_MS)
-        ) {
-            recheckMedia();
-        }
-    }, MEDIA_RECHECK_MS);
-    // Media events do not bubble, but a capturing listener still sees them in the page (not
-    // inside shadow trees; the periodic search covers those). The element that fired is
-    // checked on its own, with no search.
-    const onMediaEvent = (event: Event): void => {
-        if (event.target instanceof HTMLMediaElement) {
-            recheckMedia([event.target]);
-        }
-    };
-    document.addEventListener('playing', onMediaEvent, true);
-    document.addEventListener('volumechange', onMediaEvent, true);
+  });
+  window.setInterval(() => {
+    if (
+      watchedMedia &&
+      (!watchedMedia.isConnected ||
+        performance.now() - lastMediaScanAt >= MEDIA_SCAN_MS)
+    ) {
+      recheckMedia();
+    }
+  }, MEDIA_RECHECK_MS);
+  // Media events do not bubble, but a capturing listener still sees them in the page (not
+  // inside shadow trees; the periodic search covers those). The element that fired is
+  // checked on its own, with no search.
+  const onMediaEvent = (event: Event): void => {
+    if (event.target instanceof HTMLMediaElement) {
+      recheckMedia([event.target]);
+    }
+  };
+  document.addEventListener("playing", onMediaEvent, true);
+  document.addEventListener("volumechange", onMediaEvent, true);
 }
 
 let lastMediaScanAt = 0;
@@ -709,167 +753,185 @@ let lastMediaScanAt = 0;
 //   the "playing" status move to that one.
 // Without `candidates` it searches the whole page; events pass the one element they saw.
 function recheckMedia(candidates?: HTMLMediaElement[]): void {
-    const watched = watchedMedia;
-    if (!watched) {
-        return;
-    }
+  const watched = watchedMedia;
+  if (!watched) {
+    return;
+  }
 
-    if (!candidates) {
-        candidates = findMediaElements();
-        lastMediaScanAt = performance.now();
-    }
-    if (audioTools) {
-        dropRemovedMedia(audioTools);
-        routeAudibleMedia(audioTools, candidates);
-    }
+  if (!candidates) {
+    candidates = findMediaElements();
+    lastMediaScanAt = performance.now();
+  }
+  if (audioTools) {
+    dropRemovedMedia(audioTools);
+    routeAudibleMedia(audioTools, candidates);
+  }
 
-    if (watched.isConnected && isPlaying(watched)) {
-        return;
-    }
+  if (watched.isConnected && isPlaying(watched)) {
+    return;
+  }
 
-    const next = pickMedia(candidates);
-    if (!next || next === watched || (watched.isConnected && !isAudiblyPlaying(next))) {
-        return;
-    }
+  const next = pickMedia(candidates);
+  if (
+    !next ||
+    next === watched ||
+    (watched.isConnected && !isAudiblyPlaying(next))
+  ) {
+    return;
+  }
 
-    watchedMedia = next;
-    switchHealthMedia(next);
-    connectMedia(next);
+  watchedMedia = next;
+  switchHealthMedia(next);
+  connectMedia(next);
 }
 
 // Sends the followed element's playback state to the app every MEDIA_SAMPLE_INTERVAL_MS.
 // Returns a function that moves the sampling onto a replacement element (see recheckMedia);
 // the app then starts that element's playback history afresh.
-function startMediaSampling(initialMedia: HTMLMediaElement): (next: HTMLMediaElement) => void {
-    if (mediaSamplingStarted) {
-        return () => {};
+function startMediaSampling(
+  initialMedia: HTMLMediaElement,
+): (next: HTMLMediaElement) => void {
+  if (mediaSamplingStarted) {
+    return () => {};
+  }
+
+  mediaSamplingStarted = true;
+  let media = initialMedia;
+  let generation = 0;
+  let playingEvents = 0;
+
+  // Events from an element that was replaced are ignored.
+  const listen = (element: HTMLMediaElement): void => {
+    element.addEventListener("playing", () => {
+      if (element === media) {
+        playingEvents += 1;
+      }
+    });
+  };
+  listen(media);
+
+  window.setInterval(() => {
+    const sample: MediaSample = {
+      media: generation,
+      playingEvents,
+      paused: media.paused,
+      ended: media.ended,
+      buffering: media.readyState < media.HAVE_FUTURE_DATA,
+      currentTime: media.currentTime,
+    };
+    sendToHost("gallery-media", sample);
+  }, MEDIA_SAMPLE_INTERVAL_MS);
+
+  return (next) => {
+    if (next === media) {
+      return;
     }
 
-    mediaSamplingStarted = true;
-    let media = initialMedia;
-    let generation = 0;
-    let playingEvents = 0;
-
-    // Events from an element that was replaced are ignored.
-    const listen = (element: HTMLMediaElement): void => {
-        element.addEventListener('playing', () => {
-            if (element === media) {
-                playingEvents += 1;
-            }
-        });
-    };
-    listen(media);
-
-    window.setInterval(() => {
-        const sample: MediaSample = {
-            media: generation,
-            playingEvents,
-            paused: media.paused,
-            ended: media.ended,
-            buffering: media.readyState < media.HAVE_FUTURE_DATA,
-            currentTime: media.currentTime,
-        };
-        sendToHost('gallery-media', sample);
-    }, MEDIA_SAMPLE_INTERVAL_MS);
-
-    return (next) => {
-        if (next === media) {
-            return;
-        }
-
-        media = next;
-        generation += 1;
-        playingEvents = 0;
-        listen(next);
-    };
+    media = next;
+    generation += 1;
+    playingEvents = 0;
+    listen(next);
+  };
 }
 
 function clickAutoLive(): void {
-    if (!autoLive) {
-        return;
-    }
+  if (!autoLive) {
+    return;
+  }
 
-    const liveBadge = querySelectorAllShadows<HTMLElement>('.ytwPlayerTimeDisplayTimeElapsed')[0];
-    if (!liveBadge) {
-        console.error('YouTube auto-live failed: live badge element was not found.');
-        return;
-    }
+  const liveBadge = querySelectorAllShadows<HTMLElement>(
+    ".ytwPlayerTimeDisplayTimeElapsed",
+  )[0];
+  if (!liveBadge) {
+    console.error(
+      "YouTube auto-live failed: live badge element was not found.",
+    );
+    return;
+  }
 
-    liveBadge.click();
+  liveBadge.click();
 }
 
 function startAutoLiveLoop(): void {
-    window.clearInterval(autoLiveTimer);
-    if (!autoLive || isScreenShare) {
-        return;
-    }
+  window.clearInterval(autoLiveTimer);
+  if (!autoLive || isScreenShare) {
+    return;
+  }
 
-    clickAutoLive();
-    autoLiveTimer = window.setInterval(clickAutoLive, 5000);
+  clickAutoLive();
+  autoLiveTimer = window.setInterval(clickAutoLive, 5000);
 }
 
 async function setLowestYouTubeQuality(): Promise<void> {
-    const settingsButton = querySelectorAllShadows<HTMLElement>('.player-settings-icon')[0];
-    if (!settingsButton) {
-        console.error('YouTube set quality failed: settings button was not found.');
-        return;
-    }
+  const settingsButton = querySelectorAllShadows<HTMLElement>(
+    ".player-settings-icon",
+  )[0];
+  if (!settingsButton) {
+    console.error("YouTube set quality failed: settings button was not found.");
+    return;
+  }
 
-    settingsButton.click();
-    await sleep(300);
+  settingsButton.click();
+  await sleep(300);
 
-    const menuItems = querySelectorAllShadows<HTMLElement>('.ytListItemViewModelTitle');
-    const qualityItem = menuItems.find((item) =>
-        item.textContent?.toLowerCase().includes('quality'),
+  const menuItems = querySelectorAllShadows<HTMLElement>(
+    ".ytListItemViewModelTitle",
+  );
+  const qualityItem = menuItems.find((item) =>
+    item.textContent?.toLowerCase().includes("quality"),
+  );
+  if (!qualityItem) {
+    console.error(
+      "YouTube set quality failed: quality item was not found in the menu.",
     );
-    if (!qualityItem) {
-        console.error('YouTube set quality failed: quality item was not found in the menu.');
-        return;
-    }
-    qualityItem?.click();
-    await sleep(300);
+    return;
+  }
+  qualityItem?.click();
+  await sleep(300);
 
-    const qualityOptions = querySelectorAllShadows<HTMLElement>('.ytListItemViewModelTitle').filter(
-        (item) => {
-            const text = item.textContent ?? '';
-            return /\d+p/i.test(text) && !/\bauto\b/i.test(text);
-        },
-    );
-    if (qualityOptions.length === 0) {
-        console.error('YouTube set quality failed: no quality options were found.');
-        return;
-    }
+  const qualityOptions = querySelectorAllShadows<HTMLElement>(
+    ".ytListItemViewModelTitle",
+  ).filter((item) => {
+    const text = item.textContent ?? "";
+    return /\d+p/i.test(text) && !/\bauto\b/i.test(text);
+  });
+  if (qualityOptions.length === 0) {
+    console.error("YouTube set quality failed: no quality options were found.");
+    return;
+  }
 
-    const lowest = qualityOptions[qualityOptions.length - 1];
-    lowest?.click();
+  const lowest = qualityOptions[qualityOptions.length - 1];
+  lowest?.click();
 }
 
-ipcRenderer.on('gallery-command', (_event, command: GalleryCommand) => {
-    if (command.type === 'configure') {
-        const autoLiveChanged = command.autoLive !== autoLive;
-        muted = command.muted;
-        levelsEnabled = command.levels;
-        phaseMetricsEnabled = command.phaseMetrics;
-        monoOutput = command.monoOutput;
-        autoLive = command.autoLive;
-        applyMute();
-        // Restarting the loop clicks the live badge at once, so only a change restarts it.
-        if (autoLiveChanged) {
-            startAutoLiveLoop();
-        }
-    } else if (command.type === 'max-volume') {
-        if (connectedElement) {
-            raiseMediaVolume(connectedElement);
-        }
-    } else if (command.type === 'lowest-quality') {
-        setLowestYouTubeQuality().catch(reportError);
-    } else if (command.type === 'start-screen-share') {
-        window.dispatchEvent(
-            new CustomEvent('live-gallery-start-screen-share', { detail: command.source }),
-        );
-    } else if (command.type === 'reset-screen-share') {
-        window.dispatchEvent(new CustomEvent('live-gallery-reset-screen-share'));
+ipcRenderer.on("gallery-command", (_event, command: GalleryCommand) => {
+  if (command.type === "configure") {
+    const autoLiveChanged = command.autoLive !== autoLive;
+    muted = command.muted;
+    levelsEnabled = command.levels;
+    phaseMetricsEnabled = command.phaseMetrics;
+    monoOutput = command.monoOutput;
+    autoLive = command.autoLive;
+    applyMute();
+    // Restarting the loop clicks the live badge at once, so only a change restarts it.
+    if (autoLiveChanged) {
+      startAutoLiveLoop();
     }
+  } else if (command.type === "max-volume") {
+    if (connectedElement) {
+      raiseMediaVolume(connectedElement);
+    }
+  } else if (command.type === "lowest-quality") {
+    setLowestYouTubeQuality().catch(reportError);
+  } else if (command.type === "start-screen-share") {
+    window.dispatchEvent(
+      new CustomEvent("live-gallery-start-screen-share", {
+        detail: command.source,
+      }),
+    );
+  } else if (command.type === "reset-screen-share") {
+    window.dispatchEvent(new CustomEvent("live-gallery-reset-screen-share"));
+  }
 });
 
 // Runs in the page's own world, as text injected before the page's scripts (this preload
@@ -878,222 +940,236 @@ ipcRenderer.on('gallery-command', (_event, command: GalleryCommand) => {
 // and mono. The tap reports its levels back as events. Everything it uses is inside it or
 // passed in, since it is not compiled with the rest of this file.
 function installWebAudioTap(
-    options: WebAudioTapOptions,
-    peakDb: (data: Float32Array<ArrayBuffer>) => number,
-    phaseOf: (
-        left: Float32Array<ArrayBuffer>,
-        right: Float32Array<ArrayBuffer>,
-    ) => PhaseMetrics | null,
+  options: WebAudioTapOptions,
+  peakDb: (data: Float32Array<ArrayBuffer>) => number,
+  phaseOf: (
+    left: Float32Array<ArrayBuffer>,
+    right: Float32Array<ArrayBuffer>,
+  ) => PhaseMetrics | null,
 ): void {
-    type Tap = { input: GainNode; out: GainNode; analyserL: AnalyserNode; analyserR: AnalyserNode };
+  type Tap = {
+    input: GainNode;
+    out: GainNode;
+    analyserL: AnalyserNode;
+    analyserR: AnalyserNode;
+  };
 
-    const taps = new Map<BaseAudioContext, Tap>();
-    const nativeConnect = AudioNode.prototype.connect;
-    const nativeDisconnect = AudioNode.prototype.disconnect;
-    const nativeSetInterval = window.setInterval.bind(window);
-    const size = options.fftSize;
-    const readLeft = new Float32Array(size);
-    const readRight = new Float32Array(size);
-    const sumLeft = new Float32Array(size);
-    const sumRight = new Float32Array(size);
-    let muted = true;
-    let mono = options.mono;
-    let reporting = false;
-    let lastPhase: PhaseMetrics | null = null;
-    let lastPhaseAt = 0;
+  const taps = new Map<BaseAudioContext, Tap>();
+  const nativeConnect = AudioNode.prototype.connect;
+  const nativeDisconnect = AudioNode.prototype.disconnect;
+  const nativeSetInterval = window.setInterval.bind(window);
+  const size = options.fftSize;
+  const readLeft = new Float32Array(size);
+  const readRight = new Float32Array(size);
+  const sumLeft = new Float32Array(size);
+  const sumRight = new Float32Array(size);
+  let muted = true;
+  let mono = options.mono;
+  let reporting = false;
+  let lastPhase: PhaseMetrics | null = null;
+  let lastPhaseAt = 0;
 
-    // The page's own connect is patched below; the tap's wiring uses the original.
-    const link = (from: AudioNode, to: AudioNode, output?: number): void => {
-        Reflect.apply(nativeConnect, from, output === undefined ? [to] : [to, output]);
-    };
+  // The page's own connect is patched below; the tap's wiring uses the original.
+  const link = (from: AudioNode, to: AudioNode, output?: number): void => {
+    Reflect.apply(
+      nativeConnect,
+      from,
+      output === undefined ? [to] : [to, output],
+    );
+  };
 
-    const applyOutput = (tap: Tap): void => {
-        tap.out.channelCountMode = mono ? 'explicit' : 'max';
-        tap.out.channelCount = mono ? 1 : 2;
-        tap.out.gain.value = muted ? 0 : 1;
-    };
+  const applyOutput = (tap: Tap): void => {
+    tap.out.channelCountMode = mono ? "explicit" : "max";
+    tap.out.channelCount = mono ? 1 : 2;
+    tap.out.gain.value = muted ? 0 : 1;
+  };
 
-    const report = (): void => {
-        sumLeft.fill(0);
-        sumRight.fill(0);
-        let active = 0;
-        for (const [context, tap] of taps) {
-            if (context.state === 'closed') {
-                taps.delete(context);
-                continue;
-            }
-            tap.analyserL.getFloatTimeDomainData(readLeft);
-            tap.analyserR.getFloatTimeDomainData(readRight);
-            for (let index = 0; index < size; index += 1) {
-                sumLeft[index] += readLeft[index] ?? 0;
-                sumRight[index] += readRight[index] ?? 0;
-            }
-            active += 1;
-        }
-        if (active === 0) {
-            return;
-        }
+  const report = (): void => {
+    sumLeft.fill(0);
+    sumRight.fill(0);
+    let active = 0;
+    for (const [context, tap] of taps) {
+      if (context.state === "closed") {
+        taps.delete(context);
+        continue;
+      }
+      tap.analyserL.getFloatTimeDomainData(readLeft);
+      tap.analyserR.getFloatTimeDomainData(readRight);
+      for (let index = 0; index < size; index += 1) {
+        sumLeft[index] += readLeft[index] ?? 0;
+        sumRight[index] += readRight[index] ?? 0;
+      }
+      active += 1;
+    }
+    if (active === 0) {
+      return;
+    }
 
-        const now = performance.now();
-        if (now - lastPhaseAt >= options.phaseIntervalMs) {
-            lastPhaseAt = now;
-            lastPhase = phaseOf(sumLeft, sumRight);
-        }
-        window.dispatchEvent(
-            new CustomEvent(options.levelEvent, {
-                detail: {
-                    left: peakDb(sumLeft),
-                    right: peakDb(sumRight),
-                    correlation: lastPhase?.correlation ?? null,
-                    monoLossDb: lastPhase?.monoLossDb ?? null,
-                },
-            }),
-        );
-    };
+    const now = performance.now();
+    if (now - lastPhaseAt >= options.phaseIntervalMs) {
+      lastPhaseAt = now;
+      lastPhase = phaseOf(sumLeft, sumRight);
+    }
+    window.dispatchEvent(
+      new CustomEvent(options.levelEvent, {
+        detail: {
+          left: peakDb(sumLeft),
+          right: peakDb(sumRight),
+          correlation: lastPhase?.correlation ?? null,
+          monoLossDb: lastPhase?.monoLossDb ?? null,
+        },
+      }),
+    );
+  };
 
-    const tapFor = (destination: AudioDestinationNode): Tap | null => {
-        const context = destination.context;
-        if (context instanceof OfflineAudioContext) {
-            return null;
-        }
+  const tapFor = (destination: AudioDestinationNode): Tap | null => {
+    const context = destination.context;
+    if (context instanceof OfflineAudioContext) {
+      return null;
+    }
 
-        const existing = taps.get(context);
-        if (existing) {
-            return existing;
-        }
+    const existing = taps.get(context);
+    if (existing) {
+      return existing;
+    }
 
-        try {
-            // Always two channels into the meter, so a mono page does not read as one
-            // channel missing.
-            const input = context.createGain();
-            input.channelCount = 2;
-            input.channelCountMode = 'explicit';
-            input.channelInterpretation = 'speakers';
-            const out = context.createGain();
-            const splitter = context.createChannelSplitter(2);
-            const analyserL = context.createAnalyser();
-            const analyserR = context.createAnalyser();
-            analyserL.fftSize = size;
-            analyserR.fftSize = size;
-            link(input, out);
-            link(out, destination);
-            link(input, splitter);
-            link(splitter, analyserL, 0);
-            link(splitter, analyserR, 1);
+    try {
+      // Always two channels into the meter, so a mono page does not read as one
+      // channel missing.
+      const input = context.createGain();
+      input.channelCount = 2;
+      input.channelCountMode = "explicit";
+      input.channelInterpretation = "speakers";
+      const out = context.createGain();
+      const splitter = context.createChannelSplitter(2);
+      const analyserL = context.createAnalyser();
+      const analyserR = context.createAnalyser();
+      analyserL.fftSize = size;
+      analyserR.fftSize = size;
+      link(input, out);
+      link(out, destination);
+      link(input, splitter);
+      link(splitter, analyserL, 0);
+      link(splitter, analyserR, 1);
 
-            const tap = { input, out, analyserL, analyserR };
-            applyOutput(tap);
-            taps.set(context, tap);
-            if (!reporting) {
-                reporting = true;
-                nativeSetInterval(report, options.intervalMs);
-            }
-            return tap;
-        } catch {
-            return null;
-        }
-    };
+      const tap = { input, out, analyserL, analyserR };
+      applyOutput(tap);
+      taps.set(context, tap);
+      if (!reporting) {
+        reporting = true;
+        nativeSetInterval(report, options.intervalMs);
+      }
+      return tap;
+    } catch {
+      return null;
+    }
+  };
 
-    AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
-        const [target, ...rest] = args;
-        if (target instanceof AudioDestinationNode) {
-            const tap = tapFor(target);
-            if (tap) {
-                Reflect.apply(nativeConnect, this, [tap.input, ...rest]);
-                return target;
-            }
-        }
-        return Reflect.apply(nativeConnect, this, args);
-    } as typeof AudioNode.prototype.connect;
+  AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
+    const [target, ...rest] = args;
+    if (target instanceof AudioDestinationNode) {
+      const tap = tapFor(target);
+      if (tap) {
+        Reflect.apply(nativeConnect, this, [tap.input, ...rest]);
+        return target;
+      }
+    }
+    return Reflect.apply(nativeConnect, this, args);
+  } as typeof AudioNode.prototype.connect;
 
-    AudioNode.prototype.disconnect = function (this: AudioNode, ...args: unknown[]) {
-        const [target, ...rest] = args;
-        if (target instanceof AudioDestinationNode) {
-            const tap = taps.get(target.context);
-            if (tap) {
-                return Reflect.apply(nativeDisconnect, this, [tap.input, ...rest]);
-            }
-        }
-        return Reflect.apply(nativeDisconnect, this, args);
-    } as typeof AudioNode.prototype.disconnect;
+  AudioNode.prototype.disconnect = function (
+    this: AudioNode,
+    ...args: unknown[]
+  ) {
+    const [target, ...rest] = args;
+    if (target instanceof AudioDestinationNode) {
+      const tap = taps.get(target.context);
+      if (tap) {
+        return Reflect.apply(nativeDisconnect, this, [tap.input, ...rest]);
+      }
+    }
+    return Reflect.apply(nativeDisconnect, this, args);
+  } as typeof AudioNode.prototype.disconnect;
 
-    window.addEventListener(options.controlEvent, (event) => {
-        const detail = (event as CustomEvent<{ muted?: boolean; mono?: boolean }>).detail;
-        muted = detail?.muted !== false;
-        mono = detail?.mono === true;
-        taps.forEach(applyOutput);
-    });
+  window.addEventListener(options.controlEvent, (event) => {
+    const detail = (event as CustomEvent<{ muted?: boolean; mono?: boolean }>)
+      .detail;
+    muted = detail?.muted !== false;
+    mono = detail?.mono === true;
+    taps.forEach(applyOutput);
+  });
 }
 
 function injectWebAudioTap(): void {
-    const options: WebAudioTapOptions = {
-        mono: monoOutput,
-        fftSize: LEVEL_FFT_SIZE,
-        intervalMs: LEVEL_INTERVAL_MS,
-        phaseIntervalMs: PHASE_METRICS_INTERVAL_MS,
-        levelEvent: WEB_AUDIO_LEVEL_EVENT,
-        controlEvent: WEB_AUDIO_CONTROL_EVENT,
-    };
-    const source = `(() => {
+  const options: WebAudioTapOptions = {
+    mono: monoOutput,
+    fftSize: LEVEL_FFT_SIZE,
+    intervalMs: LEVEL_INTERVAL_MS,
+    phaseIntervalMs: PHASE_METRICS_INTERVAL_MS,
+    levelEvent: WEB_AUDIO_LEVEL_EVENT,
+    controlEvent: WEB_AUDIO_CONTROL_EVENT,
+  };
+  const source = `(() => {
         const PHASE_MIN_SIGNAL_RMS = ${PHASE_MIN_SIGNAL_RMS};
         ${calculatePeakDb.toString()}
         ${calculatePhaseMetrics.toString()}
         ;(${installWebAudioTap.toString()})(
             ${JSON.stringify(options)}, calculatePeakDb, calculatePhaseMetrics);
     })()`;
-    webFrame.executeJavaScript(source).catch(() => {});
+  webFrame.executeJavaScript(source).catch(() => {});
 
-    window.addEventListener(WEB_AUDIO_LEVEL_EVENT, (event) => {
-        const detail = (
-            event as CustomEvent<{
-                left: number;
-                right: number;
-                correlation: number | null;
-                monoLossDb: number | null;
-            }>
-        ).detail;
-        if (typeof detail?.left !== 'number' || typeof detail.right !== 'number') {
-            return;
-        }
+  window.addEventListener(WEB_AUDIO_LEVEL_EVENT, (event) => {
+    const detail = (
+      event as CustomEvent<{
+        left: number;
+        right: number;
+        correlation: number | null;
+        monoLossDb: number | null;
+      }>
+    ).detail;
+    if (typeof detail?.left !== "number" || typeof detail.right !== "number") {
+      return;
+    }
 
-        webAudioLevels = {
-            left: detail.left,
-            right: detail.right,
-            phase:
-                typeof detail.correlation === 'number' && typeof detail.monoLossDb === 'number'
-                    ? { correlation: detail.correlation, monoLossDb: detail.monoLossDb }
-                    : null,
-            at: performance.now(),
-        };
-        startLevelLoop();
-    });
+    webAudioLevels = {
+      left: detail.left,
+      right: detail.right,
+      phase:
+        typeof detail.correlation === "number" &&
+        typeof detail.monoLossDb === "number"
+          ? { correlation: detail.correlation, monoLossDb: detail.monoLossDb }
+          : null,
+      at: performance.now(),
+    };
+    startLevelLoop();
+  });
 }
 
 if (!isScreenShare) {
-    injectWebAudioTap();
+  injectWebAudioTap();
 }
 
-window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') {
-        sendToHost('gallery-escape');
-    }
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    sendToHost("gallery-escape");
+  }
 });
 
-window.addEventListener('DOMContentLoaded', () => {
-    connectSelectedScreenShareMic().catch((error: unknown) => {
-        reportError(error);
+window.addEventListener("DOMContentLoaded", () => {
+  connectSelectedScreenShareMic().catch((error: unknown) => {
+    reportError(error);
+  });
+
+  waitForVideo()
+    .then((media) => {
+      if (!media) {
+        return;
+      }
+
+      watchMedia(media);
+      startAutoLiveLoop();
+    })
+    .catch((error: unknown) => {
+      reportError(error);
     });
-
-    waitForVideo()
-        .then((media) => {
-            if (!media) {
-                return;
-            }
-
-            watchMedia(media);
-            startAutoLiveLoop();
-        })
-        .catch((error: unknown) => {
-            reportError(error);
-        });
 });

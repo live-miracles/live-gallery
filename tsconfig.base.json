@@ -1,8 +1,8 @@
 {
-    "compilerOptions": {
-        "strict": true,
-        "target": "ES2020",
-        "esModuleInterop": true,
-        "allowSyntheticDefaultImports": true
-    }
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2020",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true
+  }
 }

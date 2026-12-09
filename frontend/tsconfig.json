@@ -1,14 +1,14 @@
 {
-    "extends": "../tsconfig.base.json",
-    "compilerOptions": {
-        "module": "ESNext",
-        "moduleResolution": "Bundler",
-        "outDir": "./dist",
-        "lib": ["ES2020", "DOM"],
-        "types": ["electron"]
-    },
-    "include": ["./**/*.ts"],
-    "watchOptions": {
-        "excludeDirectories": ["./dist"]
-    }
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "outDir": "./dist",
+    "lib": ["ES2020", "DOM"],
+    "types": ["electron"]
+  },
+  "include": ["./**/*.ts"],
+  "watchOptions": {
+    "excludeDirectories": ["./dist"]
+  }
 }
