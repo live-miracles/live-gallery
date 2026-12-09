@@ -8,3 +8,4 @@ dist/
 .env
 release/
 .codex/
+.claude/settings.local.json
