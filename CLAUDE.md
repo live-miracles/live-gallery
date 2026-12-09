@@ -40,6 +40,12 @@ Never run `git push` (or force-push, tag, or open/merge a PR) unless the user ex
 
 **This repository is public on GitHub.** Never commit stream URLs with embedded keys, tokens, `.env` contents or personal data, in code, docs or test fixtures.
 
+## Releases
+
+Cut a release only when the user asks for one. Steps: `npm test`, `npm run lint` and `npm run format:check` pass; `npm version x.y.z -m "Release v%s"` (minor bump unless the user says otherwise); push `master`, then the tag; wait for the Release workflow to publish all three installers.
+
+**Every release gets release notes.** Once the workflow has published the release, write notes from the commits since the previous tag (`git log vPREV..vNEW`) and set them with `gh release edit vX.Y.Z --notes-file <file>`. Write for the people who use the app, not for contributors: "What's new" and "Fixes" in plain words about what changed for them, then a short "Under the hood" for build, tooling and refactors. Check each claim against the commit's diff, and leave out agent and repo housekeeping (skill docs, allowlists, blame config).
+
 ## Agent skills
 
 ### Issue tracker
