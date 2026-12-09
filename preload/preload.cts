@@ -64,6 +64,11 @@ contextBridge.exposeInMainWorld('liveGallery', {
         ipcRenderer.on('gallery:update-ready', listener);
         return () => ipcRenderer.removeListener('gallery:update-ready', listener);
     },
+    onSignInClosed: (callback: () => void): (() => void) => {
+        const listener = (): void => callback();
+        ipcRenderer.on('gallery:sign-in-closed', listener);
+        return () => ipcRenderer.removeListener('gallery:sign-in-closed', listener);
+    },
     downloadUpdate: (): void => ipcRenderer.send('gallery:download-update'),
     installUpdate: (): void => ipcRenderer.send('gallery:install-update'),
 });

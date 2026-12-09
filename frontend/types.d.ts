@@ -43,6 +43,7 @@ declare global {
             onUpdateAvailable: (callback: () => void) => () => void;
             onUpdateProgress: (callback: (progress: number) => void) => () => void;
             onUpdateReady: (callback: () => void) => () => void;
+            onSignInClosed: (callback: () => void) => () => void;
             downloadUpdate: () => void;
             installUpdate: () => void;
         };

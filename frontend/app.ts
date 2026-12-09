@@ -593,6 +593,12 @@ function initWallEmpty(): void {
 }
 
 function initZoomControls(): void {
+    // A box's sign-in link opens an app window sharing the boxes' session; reload the
+    // YouTube boxes when it closes so private videos pick up the sign-in.
+    window.liveGallery.onSignInClosed(() => {
+        boxes.filter((box) => box.type === 'YT').forEach((box) => loadWebview(box, true));
+    });
+
     window.liveGallery.onBoxZoomStep((direction) => {
         if (direction === 0) {
             setBoxZoom(100);

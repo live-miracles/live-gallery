@@ -692,6 +692,15 @@ function configureAppSession(): void {
             urls: ['*://*.youtube.com/*'],
         },
         (details, callback) => {
+            // The embed page needs an embedding site as Referer or it refuses to play.
+            // Only the page load gets it: YouTube rejects signed-in API calls from the
+            // player (private videos) that carry a foreign Referer.
+            const isPageLoad =
+                details.resourceType === 'mainFrame' || details.resourceType === 'subFrame';
+            if (!isPageLoad) {
+                callback({ requestHeaders: details.requestHeaders });
+                return;
+            }
             callback({
                 requestHeaders: {
                     ...details.requestHeaders,
@@ -732,12 +741,91 @@ app.on('web-contents-created', (_event, contents) => {
     }
 
     contents.setWindowOpenHandler(({ url }) => {
+        if (isGoogleSignInUrl(url) && contents.session === session.defaultSession) {
+            openSignInWindow(url, ownerWindow);
+            return { action: 'deny' };
+        }
         shell.openExternal(url).catch((error: unknown) => {
             console.warn('Could not open external URL:', error);
         });
         return { action: 'deny' };
     });
 });
+
+// Sign-in links from a box (a private or members-only YouTube video) open in an app
+// window that shares the boxes' session, so the sign-in reaches the boxes; the
+// system browser has its own cookies.
+function isGoogleSignInUrl(rawUrl: string): boolean {
+    let url: URL;
+    try {
+        url = new URL(rawUrl);
+    } catch {
+        return false;
+    }
+    if (url.protocol !== 'https:') {
+        return false;
+    }
+    if (url.hostname === 'accounts.google.com') {
+        return true;
+    }
+    return isYouTubeHost(url.hostname) && /^\/(signin|ServiceLogin)\b/i.test(url.pathname);
+}
+
+function isYouTubeHost(hostname: string): boolean {
+    return hostname === 'youtube.com' || hostname.endsWith('.youtube.com');
+}
+
+let signInWindow: BrowserWindow | null = null;
+
+function openSignInWindow(url: string, parent: BrowserWindow | null): void {
+    if (signInWindow && !signInWindow.isDestroyed()) {
+        signInWindow.loadURL(url).catch(() => undefined);
+        signInWindow.focus();
+        return;
+    }
+
+    const win = new BrowserWindow({
+        width: 520,
+        height: 720,
+        title: 'Sign in',
+        parent: parent ?? undefined,
+        autoHideMenuBar: true,
+        backgroundColor: '#ffffff',
+        webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+        },
+    });
+    win.setMenu(null);
+    signInWindow = win;
+
+    // Google refuses sign-in from browsers that announce themselves as Electron.
+    win.webContents.setUserAgent(win.webContents.getUserAgent().replace(/\sElectron\/\S+/g, ''));
+
+    // Once Google hands back to a YouTube page other than sign-in, the session holds
+    // the sign-in: close the window and reload the YouTube boxes.
+    const closeWhenSignedIn = (_event: unknown, navigatedUrl: string): void => {
+        try {
+            const { hostname } = new URL(navigatedUrl);
+            if (isYouTubeHost(hostname) && !isGoogleSignInUrl(navigatedUrl)) {
+                win.close();
+            }
+        } catch {
+            // Not a URL we can judge; keep the window open.
+        }
+    };
+    win.webContents.on('did-navigate', closeWhenSignedIn);
+
+    win.on('closed', () => {
+        signInWindow = null;
+        broadcastToWindows('gallery:sign-in-closed');
+    });
+
+    win.loadURL(url).catch((error: unknown) => {
+        console.warn('Could not open sign-in page:', error);
+    });
+}
 
 app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {
