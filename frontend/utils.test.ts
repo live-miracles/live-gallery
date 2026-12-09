@@ -4,7 +4,7 @@ import { detectSource, extractYouTubeId } from './utils.js';
 
 const id = 'dQw4w9WgXcQ';
 
-test('extractYouTubeId reads watch, short, embed, live and shorts links', () => {
+test('extractYouTubeId reads watch, short, embed, live, shorts and Studio links', () => {
     for (const link of [
         `https://www.youtube.com/watch?v=${id}`,
         `https://youtu.be/${id}?t=5`,
@@ -12,6 +12,8 @@ test('extractYouTubeId reads watch, short, embed, live and shorts links', () => 
         `https://www.youtube.com/live/${id}`,
         `https://www.youtube.com/shorts/${id}`,
         `https://www.youtube-nocookie.com/embed/${id}`,
+        `https://studio.youtube.com/video/${id}/livestreaming`,
+        `https://studio.youtube.com/video/${id}/edit`,
     ]) {
         assert.equal(extractYouTubeId(link), id, link);
     }

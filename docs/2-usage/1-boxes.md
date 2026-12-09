@@ -6,7 +6,7 @@ The global toolbar hides by default. Move the pointer to the top edge to reveal 
 
 ## Sources
 
-- YouTube, including privacy-enhanced `youtube-nocookie` links
+- YouTube, including privacy-enhanced `youtube-nocookie` links and YouTube Studio links such as `studio.youtube.com/video/<id>/livestreaming`
 - JW Player (set the **JW server host** in **Settings** if you use your own) and VdoCipher
 - HLS (`.m3u8`) and other embeddable pages, as custom URLs
 - Local audio or video files

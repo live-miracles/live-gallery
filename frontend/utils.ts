@@ -65,7 +65,8 @@ export function extractYouTubeId(input: string): string {
 
                 return (
                     isYouTubeHost &&
-                    ['embed', 'live', 'shorts', 'v'].includes(segments[index - 1] ?? '') &&
+                    // 'video' is YouTube Studio: studio.youtube.com/video/<id>/livestreaming
+                    ['embed', 'live', 'shorts', 'v', 'video'].includes(segments[index - 1] ?? '') &&
                     youtubeIdPattern.test(segment)
                 );
             });
