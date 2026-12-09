@@ -250,6 +250,30 @@ main {
     color: var(--color-danger);
   }
 
+  /* Buttons joined into one control (the box size − value +), split by dividers. */
+  .segmented {
+    display: flex;
+    flex-shrink: 0;
+    align-items: stretch;
+    height: 1.75rem;
+    overflow: hidden;
+    border-radius: var(--radius-control);
+    background: rgb(255 255 255 / 0.05);
+
+    & > .btn {
+      height: auto;
+      border-radius: 0;
+
+      &:focus-visible {
+        outline-offset: -2px;
+      }
+    }
+
+    & > .btn + .btn {
+      border-left: 1px solid rgb(255 255 255 / 0.06);
+    }
+  }
+
   .chevron {
     width: 0.625rem;
     height: 0.625rem;
@@ -908,6 +932,26 @@ article:hover:not(.box-expanded) .alert-banner {
 .app-header .btn.is-on:hover {
   border-color: var(--color-accent-hover);
   background: color-mix(in srgb, var(--color-accent) 32%, var(--color-surface));
+}
+
+/* A segmented control wears the toolbar button surface once, around all its segments. */
+.app-header .segmented {
+  border: 1px solid var(--color-hairline-strong);
+  background: var(--color-surface-2);
+  transition: border-color 120ms ease;
+
+  &:has(> .btn:not(:disabled):hover) {
+    border-color: var(--color-label-3);
+  }
+}
+
+.app-header .segmented > .btn {
+  border: 0;
+  background: transparent;
+}
+
+.app-header .segmented > .btn + .btn {
+  border-left: 1px solid var(--color-hairline-strong);
 }
 
 #rotate-toggle[aria-pressed="true"] .switch {
