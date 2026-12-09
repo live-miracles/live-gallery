@@ -47,8 +47,9 @@ contextBridge.exposeInMainWorld('liveGallery', {
         ipcRenderer.on('gallery:box-zoom-step', listener);
         return () => ipcRenderer.removeListener('gallery:box-zoom-step', listener);
     },
-    onUpdateAvailable: (callback: () => void): (() => void) => {
-        const listener = (): void => callback();
+    onUpdateAvailable: (callback: (version: string) => void): (() => void) => {
+        const listener = (_event: Electron.IpcRendererEvent, version: string): void =>
+            callback(version);
         ipcRenderer.on('gallery:update-available', listener);
         return () => ipcRenderer.removeListener('gallery:update-available', listener);
     },

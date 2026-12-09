@@ -801,9 +801,12 @@ function initHoverMenus(): void {
 }
 
 function initUpdateControls(): void {
-    window.liveGallery.onUpdateAvailable(() => {
+    let updateVersion = '';
+
+    window.liveGallery.onUpdateAvailable((version) => {
+        updateVersion = version;
         updateToast.classList.remove('hidden');
-        updateText.textContent = 'Update available';
+        updateText.textContent = `Version ${version} available`;
         updateProgress.classList.add('hidden');
         updateProgress.value = 0;
         updateDownloadButton.classList.remove('hidden');
@@ -823,7 +826,7 @@ function initUpdateControls(): void {
 
     window.liveGallery.onUpdateReady(() => {
         updateToast.classList.remove('hidden');
-        updateText.textContent = 'Update ready';
+        updateText.textContent = `Version ${updateVersion} ready`;
         updateProgress.classList.add('hidden');
         updateDownloadButton.classList.add('hidden');
         updateDismissButton.classList.remove('hidden');

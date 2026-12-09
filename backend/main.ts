@@ -365,8 +365,8 @@ function setupUpdates(win: BrowserWindow): void {
 
     updatesAreConfigured = true;
 
-    autoUpdater.on('update-available', () => {
-        broadcastToWindows('gallery:update-available');
+    autoUpdater.on('update-available', (info) => {
+        broadcastToWindows('gallery:update-available', info.version);
     });
 
     autoUpdater.on('download-progress', (progress) => {

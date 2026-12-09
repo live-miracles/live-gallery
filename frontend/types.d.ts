@@ -40,7 +40,7 @@ declare global {
             renamePreset: (oldName: string, newName: string) => Promise<SavedPreset[]>;
             deletePreset: (name: string) => Promise<SavedPreset[]>;
             onBoxZoomStep: (callback: (direction: -1 | 0 | 1) => void) => () => void;
-            onUpdateAvailable: (callback: () => void) => () => void;
+            onUpdateAvailable: (callback: (version: string) => void) => () => void;
             onUpdateProgress: (callback: (progress: number) => void) => () => void;
             onUpdateReady: (callback: () => void) => () => void;
             onSignInClosed: (callback: () => void) => () => void;
