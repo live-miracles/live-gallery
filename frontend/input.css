@@ -864,6 +864,8 @@ article:hover:not(.box-expanded) .alert-banner {
         visibility 0s linear 180ms;
 }
 
+/* With no boxes there is nothing for it to cover, so it stays shown. */
+.is-wall-empty .app-header,
 .app-header-reveal:hover > .app-header,
 .app-header-reveal:has(:focus-visible) > .app-header,
 .app-header-reveal:has([popover]:popover-open, details[open]) > .app-header {

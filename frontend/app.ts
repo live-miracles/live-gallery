@@ -543,11 +543,13 @@ function initSourceDropAndPaste(): void {
 }
 
 // With no boxes the wall shows the same ways to start as an empty box, in the middle of the
-// window. Each button adds the box itself.
+// window. Each button adds the box itself. The toolbar stays shown too, since there is no
+// stream for it to cover.
 function syncWallEmpty(): void {
     const isEmpty = boxes.length === 0;
     wallEmpty.classList.toggle('hidden', !isEmpty);
     wallEmpty.classList.toggle('grid', isEmpty);
+    document.documentElement.classList.toggle('is-wall-empty', isEmpty);
 }
 
 function initWallEmpty(): void {
