@@ -22,11 +22,11 @@ npm run dev
 ## Before you open a pull request
 
 ```bash
-npm run format   # Prettier
+npm run format   # Biome
 npm test         # builds, then runs the Node test suite
 ```
 
-CI runs `npm run format:check` and `npm test` on every push and pull request.
+CI runs `npm run format:check` and `npm test` on every push and pull request. A pre-commit hook (installed by `npm install`) formats your staged files with Biome; stage each file in full (`git add <file>`), since it refuses files that also have unstaged edits.
 
 A good pull request:
 

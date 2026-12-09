@@ -1,4 +1,4 @@
-<img src="frontend/logo.png" alt="Live Gallery logo" width="96" align="right" />
+<img src="frontend/logo.png" alt="Live Gallery logo" width="96" align="right">
 
 # Live Gallery
 
@@ -30,9 +30,9 @@ _Recorded in Live Gallery with a YouTube live stream and local demo clips. Audio
 - **Audio meters on every box.** Separate left and right levels, so you can see a one-sided or silent feed at a glance.
 - **Mute, solo and rotate.** Hear one stream at a time, or turn on rotation to move the audio across boxes you pick (for example `1 3 5-8`) every few seconds.
 - **Alerts that catch real problems.** Every alert is switchable, has a documented threshold, and saves the latest 100 alerts locally:
-    - Video: buffering, repeated buffering, frozen picture.
-    - Audio: silence, dropouts, clipping, one channel missing, left/right level imbalance, and phase mismatch (left and right cancelling out when played in mono).
-    - An optional alert beep with its own volume control.
+  - Video: buffering, repeated buffering, frozen picture.
+  - Audio: silence, dropouts, clipping, one channel missing, left/right level imbalance, and phase mismatch (left and right cancelling out when played in mono).
+  - An optional alert beep with its own volume control.
 - **Player commands.** Jump YouTube players to LIVE or to the lowest fixed quality in one click.
 - **Presets.** Save and load layouts, export them as JSON, or paste a list of YouTube links to build a wall in seconds.
 - **Built for long shifts.** Box zoom up to 1000%, an interface size setting for accessibility, a stereo/mono output switch, and the app reopens on the same display, position and full-screen state.
@@ -52,11 +52,11 @@ You do not need to install Node.js or download the source code to use it.
 1. Open the [Live Gallery Releases page](https://github.com/live-miracles/live-gallery/releases/latest).
 2. Under **Assets**, download the **one** file for your system and ignore the rest (`latest*.yml` and `.blockmap` files are only used by the app's automatic updater):
 
-    | System                     | Download                  | Status              |
-    | -------------------------- | ------------------------- | ------------------- |
-    | Windows 10/11 (64-bit)     | `…-windows-x64.exe`       | Recommended, tested |
-    | macOS (Apple Silicon: M1+) | `…-macos-arm64.dmg`       | Beta                |
-    | Linux (64-bit)             | `…-linux-x86_64.AppImage` | Beta                |
+   | System                     | Download                  | Status              |
+   | -------------------------- | ------------------------- | ------------------- |
+   | Windows 10/11 (64-bit)     | `…-windows-x64.exe`       | Recommended, tested |
+   | macOS (Apple Silicon: M1+) | `…-macos-arm64.dmg`       | Beta                |
+   | Linux (64-bit)             | `…-linux-x86_64.AppImage` | Beta                |
 
 3. Open the downloaded file and follow the installation steps. On Linux, make the AppImage executable first (`chmod +x`).
 
@@ -101,7 +101,7 @@ Useful scripts:
 npm run build         # Compile CSS, backend, preload, and frontend code
 npm run dev           # Build and run CSS/TypeScript watchers and Electron in development with hot reload
 npm test              # Build, then run the Node test suite
-npm run format        # Format the project with Prettier
+npm run format        # Format the project with Biome
 npm run format:check  # Check formatting without changing files
 ```
 
