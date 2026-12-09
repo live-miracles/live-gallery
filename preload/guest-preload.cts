@@ -1,14 +1,12 @@
 import { contextBridge, ipcRenderer, webFrame } from 'electron';
-
-type GalleryCommand =
-    | { type: 'mute'; muted: boolean }
-    | { type: 'audio-levels'; enabled: boolean; phaseMetricsEnabled?: boolean }
-    | { type: 'mono-output'; enabled: boolean }
-    | { type: 'auto-live'; enabled: boolean }
-    | { type: 'lowest-quality' }
-    | { type: 'max-volume' }
-    | { type: 'start-screen-share'; source: DesktopSource }
-    | { type: 'reset-screen-share' };
+import type {
+    DesktopSource,
+    GalleryCommand,
+    GuestChannel,
+    GuestMessages,
+    MediaSample,
+    PhaseMetrics,
+} from '../shared/guest-protocol.js';
 
 type AudioSampleBuffers = {
     left: Float32Array<ArrayBuffer>;
@@ -45,7 +43,7 @@ type StreamAudioTools = {
 type WebAudioLevels = {
     left: number;
     right: number;
-    phase: { correlation: number; monoLossDb: number } | null;
+    phase: PhaseMetrics | null;
     at: number;
 };
 
@@ -62,14 +60,18 @@ type CapturableMediaElement = HTMLMediaElement & {
     captureStream?: () => MediaStream;
 };
 
-type DesktopSource = {
-    id: string;
-    name: string;
-    displayId: string;
-    thumbnail: string;
-};
+function sendToHost<C extends GuestChannel>(
+    channel: C,
+    ...payload: GuestMessages[C] extends void ? [] : [GuestMessages[C]]
+): void {
+    ipcRenderer.sendToHost(channel, ...payload);
+}
 
-type VideoHealthAlert = 'video-buffering' | 'video-repeated-buffering' | 'video-frozen';
+function reportError(error: unknown): void {
+    sendToHost('gallery-error', {
+        message: error instanceof Error ? error.message : String(error),
+    });
+}
 
 contextBridge.exposeInMainWorld('liveGalleryGuest', {
     getDesktopSources: (): Promise<DesktopSource[]> =>
@@ -78,7 +80,7 @@ contextBridge.exposeInMainWorld('liveGalleryGuest', {
         connectScreenShareAudioFromPage();
     },
     rememberScreenShareSource: (source: DesktopSource): void => {
-        ipcRenderer.sendToHost('gallery-screen-share-source', {
+        sendToHost('gallery-screen-share-source', {
             id: source.id,
             name: source.name,
             displayId: source.displayId,
@@ -87,27 +89,27 @@ contextBridge.exposeInMainWorld('liveGalleryGuest', {
     notifyScreenShareEnded: (): void => {
         // The audio channel is a separate device and stays metered, so levels resume when
         // whatever feeds it (Zoom, say) comes back, without choosing the window again.
-        ipcRenderer.sendToHost('gallery-screen-share-ended', { boxId });
+        sendToHost('gallery-screen-share-ended');
     },
     openScreenSharePicker: (): void => {
-        ipcRenderer.sendToHost('gallery-open-screen-share-picker');
+        sendToHost('gallery-open-screen-share-picker');
     },
 });
 
 const params = new URLSearchParams(window.location.search);
-const boxId = params.get('boxId') ?? crypto.randomUUID();
 const screenShareValue = parseScreenShareValue(params.get('value') ?? '');
 let audioTools: AudioTools | null = null;
 let streamAudioTools: StreamAudioTools | null = null;
+// Until the app's 'configure' command arrives (on dom-ready): muted, metering on.
 let muted = true;
-let levelsEnabled = params.get('audioLevels') !== '0';
-let monoOutput = params.get('monoOutput') === '1';
-let autoLive = params.get('autoLive') !== '0';
+let levelsEnabled = true;
+let monoOutput = false;
+let autoLive = true;
 let connectedElement: HTMLMediaElement | null = null;
 let connectedStream: MediaStream | null = null;
 let selectedMicStream: MediaStream | null = null;
 let emitLevelsStarted = false;
-let mediaHealthStarted = false;
+let mediaSamplingStarted = false;
 let watchedMedia: HTMLMediaElement | null = null;
 let switchHealthMedia: (next: HTMLMediaElement) => void = () => {};
 let autoLiveTimer = 0;
@@ -121,7 +123,7 @@ const WEB_AUDIO_CONTROL_EVENT = 'live-gallery-web-audio-control';
 const WEB_AUDIO_STALE_MS = 500;
 const USER_VOLUME_INPUT_WINDOW_MS = 1500;
 const isScreenShare = window.location.pathname.endsWith('/screen-share.html');
-let phaseMetricsEnabled = params.get('audioPhaseMetrics') !== '0';
+let phaseMetricsEnabled = true;
 let lastPhaseMetricsAt = 0;
 // Levels are sample peaks in dBFS, like vMix. Each read covers ~170 ms at 48 kHz, longer
 // than the read interval, so no peak can fall between two reads. Phase metrics reuse
@@ -130,15 +132,9 @@ const LEVEL_FFT_SIZE = 8192;
 const LEVEL_INTERVAL_MS = 100;
 const PHASE_METRICS_INTERVAL_MS = 500;
 const PHASE_MIN_SIGNAL_RMS = 0.0001;
-const BUFFERING_ALERT_MS = 4000;
-const REPEATED_BUFFERING_WINDOW_MS = 60000;
-const REPEATED_BUFFERING_COUNT = 5;
-const FROZEN_ALERT_MS = 8000;
-const FROZEN_ALERT_MAX_MS = 60 * 1000;
-const VIDEO_HEALTH_INTERVAL_MS = 500;
-// A box counts as playing only while its playback time keeps moving. The same 8 s as the
-// frozen alert, so a stuck picture never looks live.
-const PLAYBACK_STALE_MS = FROZEN_ALERT_MS;
+// How often the playback state goes to the app, which decides the video alerts
+// (frontend/video-health.ts).
+const MEDIA_SAMPLE_INTERVAL_MS = 500;
 // How often to check that the watched element is still in the page: one property read.
 const MEDIA_RECHECK_MS = 2000;
 // How often to search the whole page for other media elements (see recheckMedia). The
@@ -220,10 +216,7 @@ function createTools(): AudioTools | null {
             sampleBuffers: createSampleBuffers(),
         };
     } catch (error) {
-        ipcRenderer.sendToHost('gallery-error', {
-            boxId,
-            message: error instanceof Error ? error.message : String(error),
-        });
+        reportError(error);
         return null;
     }
 }
@@ -314,7 +307,7 @@ function calculatePeakDb(data: Float32Array<ArrayBuffer>): number {
 function calculatePhaseMetrics(
     left: Float32Array<ArrayBuffer>,
     right: Float32Array<ArrayBuffer>,
-): { correlation: number; monoLossDb: number } | null {
+): PhaseMetrics | null {
     const length = Math.min(left.length, right.length);
     if (length === 0) {
         return null;
@@ -365,10 +358,7 @@ function calculatePhaseMetrics(
 
 function resumeContext(context: AudioContext): void {
     context.resume().catch((error: unknown) => {
-        ipcRenderer.sendToHost('gallery-error', {
-            boxId,
-            message: error instanceof Error ? error.message : String(error),
-        });
+        reportError(error);
     });
 }
 
@@ -414,7 +404,7 @@ function emitLevels(): void {
             phaseMetricsEnabled && now - lastPhaseMetricsAt >= PHASE_METRICS_INTERVAL_MS;
         let left = -Infinity;
         let right = -Infinity;
-        let phaseMetrics: { correlation: number; monoLossDb: number } | null = null;
+        let phaseMetrics: PhaseMetrics | null = null;
         if (tools) {
             const leftSamples = readTimeDomain(tools.analyserL, tools.sampleBuffers.left);
             const rightSamples = readTimeDomain(tools.analyserR, tools.sampleBuffers.right);
@@ -436,21 +426,12 @@ function emitLevels(): void {
         if (shouldReadPhaseMetrics) {
             lastPhaseMetricsAt = now;
         }
-        const payload = { boxId, left, right };
         if (!phaseMetricsEnabled) {
-            ipcRenderer.sendToHost('gallery-level', {
-                ...payload,
-                correlation: null,
-                monoLossDb: null,
-            });
+            sendToHost('gallery-level', { left, right, phase: null });
         } else if (shouldReadPhaseMetrics) {
-            ipcRenderer.sendToHost('gallery-level', {
-                ...payload,
-                correlation: phaseMetrics?.correlation ?? null,
-                monoLossDb: phaseMetrics?.monoLossDb ?? null,
-            });
+            sendToHost('gallery-level', { left, right, phase: phaseMetrics });
         } else {
-            ipcRenderer.sendToHost('gallery-level', payload);
+            sendToHost('gallery-level', { left, right });
         }
     }
 
@@ -493,10 +474,7 @@ async function connectSelectedScreenShareMic(): Promise<void> {
         });
         connectScreenShareAudio(selectedMicStream);
     } catch (error) {
-        ipcRenderer.sendToHost('gallery-error', {
-            boxId,
-            message: error instanceof Error ? error.message : String(error),
-        });
+        reportError(error);
     }
 }
 
@@ -530,10 +508,7 @@ function connectScreenShareAudio(stream: MediaStream): void {
         applyMute();
         startLevelLoop();
     } catch (error) {
-        ipcRenderer.sendToHost('gallery-error', {
-            boxId,
-            message: error instanceof Error ? error.message : String(error),
-        });
+        reportError(error);
     }
 }
 
@@ -682,10 +657,7 @@ function connectMedia(media: HTMLMediaElement): void {
         try {
             addMediaSource(audioTools, media);
         } catch (error) {
-            ipcRenderer.sendToHost('gallery-error', {
-                boxId,
-                message: error instanceof Error ? error.message : String(error),
-            });
+            reportError(error);
         }
     }
     applyMute();
@@ -694,7 +666,7 @@ function connectMedia(media: HTMLMediaElement): void {
 
 function watchMedia(media: HTMLMediaElement): void {
     watchedMedia = media;
-    switchHealthMedia = startMediaHealthLoop(media);
+    switchHealthMedia = startMediaSampling(media);
 
     if (isScreenShare) {
         window.addEventListener('live-gallery-media-ready', connectScreenShareAudioFromPage);
@@ -765,106 +737,40 @@ function recheckMedia(candidates?: HTMLMediaElement[]): void {
     connectMedia(next);
 }
 
-function sendVideoHealth(kind: VideoHealthAlert, active: boolean): void {
-    ipcRenderer.sendToHost('gallery-health', {
-        boxId,
-        kind,
-        active,
-    });
-}
-
-// Returns a function that moves the checks onto a replacement element (see
-// followReplacedMedia), starting its playback history afresh.
-function startMediaHealthLoop(initialMedia: HTMLMediaElement): (next: HTMLMediaElement) => void {
-    if (mediaHealthStarted) {
+// Sends the followed element's playback state to the app every MEDIA_SAMPLE_INTERVAL_MS.
+// Returns a function that moves the sampling onto a replacement element (see recheckMedia);
+// the app then starts that element's playback history afresh.
+function startMediaSampling(initialMedia: HTMLMediaElement): (next: HTMLMediaElement) => void {
+    if (mediaSamplingStarted) {
         return () => {};
     }
 
-    mediaHealthStarted = true;
+    mediaSamplingStarted = true;
     let media = initialMedia;
-    let hasStarted = false;
-    let bufferingSince = 0;
-    let lastTime = media.currentTime;
-    let lastTimeChangedAt = performance.now();
-    let bufferingActive = false;
-    let wasBuffering = false;
-    let repeatedBufferingActive = false;
-    let bufferingEvents: number[] = [];
-    let frozenActive = false;
-    let playbackReported: boolean | null = null;
-
-    const markStarted = (): void => {
-        hasStarted = true;
-        lastTime = media.currentTime;
-        lastTimeChangedAt = performance.now();
-    };
+    let generation = 0;
+    let playingEvents = 0;
 
     // Events from an element that was replaced are ignored.
     const listen = (element: HTMLMediaElement): void => {
         element.addEventListener('playing', () => {
             if (element === media) {
-                markStarted();
-            }
-        });
-        element.addEventListener('timeupdate', () => {
-            if (element === media && media.currentTime !== lastTime) {
-                hasStarted = true;
-                lastTime = media.currentTime;
-                lastTimeChangedAt = performance.now();
+                playingEvents += 1;
             }
         });
     };
     listen(media);
 
     window.setInterval(() => {
-        const now = performance.now();
-        const expectedPlaying = hasStarted && !media.paused && !media.ended;
-        const isBuffering = expectedPlaying && media.readyState < media.HAVE_FUTURE_DATA;
-
-        if (isBuffering) {
-            bufferingSince ||= now;
-        } else {
-            bufferingSince = 0;
-        }
-
-        if (isBuffering && !wasBuffering) {
-            bufferingEvents.push(now);
-        }
-        wasBuffering = isBuffering;
-        bufferingEvents = bufferingEvents.filter(
-            (eventTime) => now - eventTime <= REPEATED_BUFFERING_WINDOW_MS,
-        );
-
-        const nextRepeatedBufferingActive = bufferingEvents.length >= REPEATED_BUFFERING_COUNT;
-        if (nextRepeatedBufferingActive !== repeatedBufferingActive) {
-            repeatedBufferingActive = nextRepeatedBufferingActive;
-            sendVideoHealth('video-repeated-buffering', repeatedBufferingActive);
-        }
-
-        const nextBufferingActive =
-            Boolean(bufferingSince) && now - bufferingSince >= BUFFERING_ALERT_MS;
-        if (nextBufferingActive !== bufferingActive) {
-            bufferingActive = nextBufferingActive;
-            sendVideoHealth('video-buffering', bufferingActive);
-        }
-
-        const frozenForMs = now - lastTimeChangedAt;
-        const nextFrozenActive =
-            expectedPlaying &&
-            !nextBufferingActive &&
-            frozenForMs >= FROZEN_ALERT_MS &&
-            frozenForMs <= FROZEN_ALERT_MAX_MS;
-        if (nextFrozenActive !== frozenActive) {
-            frozenActive = nextFrozenActive;
-            sendVideoHealth('video-frozen', frozenActive);
-        }
-
-        const playing = expectedPlaying && frozenForMs < PLAYBACK_STALE_MS;
-        if (playing !== playbackReported) {
-            playbackReported = playing;
-            ipcRenderer.sendToHost('gallery-playback', { boxId, playing });
-        }
-    }, VIDEO_HEALTH_INTERVAL_MS);
+        const sample: MediaSample = {
+            media: generation,
+            playingEvents,
+            paused: media.paused,
+            ended: media.ended,
+            buffering: media.readyState < media.HAVE_FUTURE_DATA,
+            currentTime: media.currentTime,
+        };
+        sendToHost('gallery-media', sample);
+    }, MEDIA_SAMPLE_INTERVAL_MS);
 
     return (next) => {
         if (next === media) {
@@ -872,12 +778,9 @@ function startMediaHealthLoop(initialMedia: HTMLMediaElement): (next: HTMLMediaE
         }
 
         media = next;
+        generation += 1;
+        playingEvents = 0;
         listen(next);
-        hasStarted = false;
-        lastTime = next.currentTime;
-        lastTimeChangedAt = performance.now();
-        bufferingSince = 0;
-        wasBuffering = false;
     };
 }
 
@@ -942,29 +845,24 @@ async function setLowestYouTubeQuality(): Promise<void> {
 }
 
 ipcRenderer.on('gallery-command', (_event, command: GalleryCommand) => {
-    if (command.type === 'mute') {
+    if (command.type === 'configure') {
+        const autoLiveChanged = command.autoLive !== autoLive;
         muted = command.muted;
+        levelsEnabled = command.levels;
+        phaseMetricsEnabled = command.phaseMetrics;
+        monoOutput = command.monoOutput;
+        autoLive = command.autoLive;
         applyMute();
-    } else if (command.type === 'audio-levels') {
-        levelsEnabled = command.enabled;
-        phaseMetricsEnabled = command.phaseMetricsEnabled ?? phaseMetricsEnabled;
-    } else if (command.type === 'mono-output') {
-        monoOutput = command.enabled;
-        applyMute();
-    } else if (command.type === 'auto-live') {
-        autoLive = command.enabled;
-        startAutoLiveLoop();
+        // Restarting the loop clicks the live badge at once, so only a change restarts it.
+        if (autoLiveChanged) {
+            startAutoLiveLoop();
+        }
     } else if (command.type === 'max-volume') {
         if (connectedElement) {
             raiseMediaVolume(connectedElement);
         }
     } else if (command.type === 'lowest-quality') {
-        setLowestYouTubeQuality().catch((error: unknown) => {
-            ipcRenderer.sendToHost('gallery-error', {
-                boxId,
-                message: error instanceof Error ? error.message : String(error),
-            });
-        });
+        setLowestYouTubeQuality().catch(reportError);
     } else if (command.type === 'start-screen-share') {
         window.dispatchEvent(
             new CustomEvent('live-gallery-start-screen-share', { detail: command.source }),
@@ -985,7 +883,7 @@ function installWebAudioTap(
     phaseOf: (
         left: Float32Array<ArrayBuffer>,
         right: Float32Array<ArrayBuffer>,
-    ) => { correlation: number; monoLossDb: number } | null,
+    ) => PhaseMetrics | null,
 ): void {
     type Tap = { input: GainNode; out: GainNode; analyserL: AnalyserNode; analyserR: AnalyserNode };
 
@@ -1001,7 +899,7 @@ function installWebAudioTap(
     let muted = true;
     let mono = options.mono;
     let reporting = false;
-    let lastPhase: { correlation: number; monoLossDb: number } | null = null;
+    let lastPhase: PhaseMetrics | null = null;
     let lastPhaseAt = 0;
 
     // The page's own connect is patched below; the tap's wiring uses the original.
@@ -1177,16 +1075,13 @@ if (!isScreenShare) {
 
 window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
-        ipcRenderer.sendToHost('gallery-escape');
+        sendToHost('gallery-escape');
     }
 });
 
 window.addEventListener('DOMContentLoaded', () => {
     connectSelectedScreenShareMic().catch((error: unknown) => {
-        ipcRenderer.sendToHost('gallery-error', {
-            boxId,
-            message: error instanceof Error ? error.message : String(error),
-        });
+        reportError(error);
     });
 
     waitForVideo()
@@ -1199,9 +1094,6 @@ window.addEventListener('DOMContentLoaded', () => {
             startAutoLiveLoop();
         })
         .catch((error: unknown) => {
-            ipcRenderer.sendToHost('gallery-error', {
-                boxId,
-                message: error instanceof Error ? error.message : String(error),
-            });
+            reportError(error);
         });
 });

@@ -9,13 +9,10 @@ import {
     getSourceUrl,
     makeBox,
 } from './utils.js';
-import {
-    audioClippingDb,
-    createAlertController,
-    type AlertKind,
-    type HealthPayload,
-    type LevelPayload,
-} from './alerts.js';
+import type { GalleryCommand, LevelReading } from '../shared/guest-protocol.js';
+import { createAlertController, type AlertKind } from './alerts.js';
+import { audioClippingDb } from './audio-health.js';
+import { createBoxSession, type BoxSession, type GuestRequest } from './box-session.js';
 import { boxBaseWidth, computeFitLayout } from './fit-layout.js';
 import { icon, type IconName } from './icons.js';
 import { createPresetController } from './presets.js';
@@ -55,13 +52,12 @@ type BoxElements = {
     muteButton: HTMLButtonElement;
     soloButton: HTMLButtonElement;
     alertOverlay: HTMLElement;
-    webviewReady: boolean;
-    pendingCommands: Record<string, unknown>[];
+    session: BoxSession;
 };
 
 type DebugWindow = Window & {
     liveGalleryDebug?: {
-        audioLevels?: Record<string, LevelPayload & { receivedAt: number }>;
+        audioLevels?: Record<string, LevelReading & { receivedAt: number }>;
     };
 };
 
@@ -1022,13 +1018,15 @@ function syncAudioOutputButton(): void {
 function toggleMonoOutput(): void {
     settings.monoOutput = !settings.monoOutput;
     syncAudioOutputButton();
-    boxes.forEach(syncAudioCommands);
+    boxes.forEach(syncPlayerConfig);
     saveState();
 }
 
 function render(): void {
     gallery.replaceChildren();
+    const previous = Array.from(elements.values());
     elements.clear();
+    previous.forEach((entry) => entry.session.dispose());
     meterStates.clear();
     meterClipHoldUntil.clear();
     signalTracker.clear();
@@ -1124,6 +1122,43 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
           <div class="empty-state pointer-events-none absolute inset-0" aria-hidden="true"></div>
         </div>`;
 
+    const webview = root.querySelector<Electron.WebviewTag>('webview')!;
+    const canvas = root.querySelector<HTMLCanvasElement>('canvas')!;
+    webview.setAttribute('preload', window.liveGallery.guestPreloadUrl);
+    webview.setAttribute('useragent', navigator.userAgent.replace(/\sElectron\/\S+/g, ''));
+    webview.setAttribute(
+        'webpreferences',
+        'contextIsolation=yes,nodeIntegration=no,webSecurity=no',
+    );
+    const session = createBoxSession({
+        boxId: box.id,
+        view: webview,
+        config: () => ({
+            muted: box.muted,
+            levels: settings.audioLevels,
+            phaseMetrics: settings.alertAudioPhaseMismatch,
+            monoOutput: settings.monoOutput,
+            autoLive: settings.autoLive,
+        }),
+        now: () => Date.now(),
+        signals: signalTracker,
+        alerts: alertController,
+        meter: {
+            show: (reading) => {
+                const debugWindow = window as DebugWindow;
+                debugWindow.liveGalleryDebug ??= {};
+                debugWindow.liveGalleryDebug.audioLevels ??= {};
+                debugWindow.liveGalleryDebug.audioLevels[box.id] = {
+                    ...reading,
+                    receivedAt: Date.now(),
+                };
+                updateMeter(canvas, box.id, reading);
+            },
+            clear: () => clearMeter(canvas, box.id),
+        },
+        onRequest: (request) => handleGuestRequest(box, request),
+    });
+
     const entry: BoxElements = {
         root,
         title: root.querySelector<HTMLElement>('.box-title')!,
@@ -1133,15 +1168,14 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
         form: root.querySelector<HTMLFormElement>('.box-form')!,
         viewport: root.querySelector<HTMLElement>('.viewport')!,
         emptyState: root.querySelector<HTMLElement>('.empty-state')!,
-        webview: root.querySelector<Electron.WebviewTag>('webview')!,
-        canvas: root.querySelector<HTMLCanvasElement>('canvas')!,
+        webview,
+        canvas,
         muteButton: root.querySelector<HTMLButtonElement>('.mute')!,
         soloButton: root.querySelector<HTMLButtonElement>('.solo')!,
         alertOverlay: root.querySelector<HTMLElement>('.alert-overlay')!,
-        webviewReady: false,
-        pendingCommands: [],
+        session,
     };
-    const { number, form, webview, canvas, muteButton } = entry;
+    const { number, form, muteButton } = entry;
     const dragHandle = root.querySelector<HTMLButtonElement>('.drag-handle')!;
     const expandButton = root.querySelector<HTMLButtonElement>('.expand')!;
 
@@ -1151,70 +1185,6 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
     });
     number.textContent = String(index + 1);
     syncBoxControls(entry, box, isEditing);
-
-    webview.setAttribute('preload', window.liveGallery.guestPreloadUrl);
-    webview.setAttribute('useragent', navigator.userAgent.replace(/\sElectron\/\S+/g, ''));
-    webview.setAttribute(
-        'webpreferences',
-        'contextIsolation=yes,nodeIntegration=no,webSecurity=no',
-    );
-    webview.addEventListener('ipc-message', (event) => {
-        if (event.channel === 'gallery-level') {
-            const payload = event.args[0] as LevelPayload;
-            const debugWindow = window as DebugWindow;
-            debugWindow.liveGalleryDebug ??= {};
-            debugWindow.liveGalleryDebug.audioLevels ??= {};
-            debugWindow.liveGalleryDebug.audioLevels[payload.boxId] = {
-                ...payload,
-                receivedAt: Date.now(),
-            };
-            updateMeter(canvas, payload);
-            alertController.updateAudioHealth(payload);
-        } else if (event.channel === 'gallery-health') {
-            alertController.updateFromHealth(event.args[0] as HealthPayload);
-        } else if (event.channel === 'gallery-playback') {
-            signalTracker.onPlayback(
-                box.id,
-                Boolean((event.args[0] as { playing?: boolean }).playing),
-            );
-        } else if (event.channel === 'gallery-error') {
-            console.warn(`Box ${box.name || box.id} player error:`, event.args[0]);
-        } else if (event.channel === 'gallery-screen-share-source') {
-            rememberScreenShareSource(box, event.args[0] as Partial<DesktopSource>);
-        } else if (event.channel === 'gallery-screen-share-ended') {
-            alertController.clearBox(box.id);
-            resetScreenShareSource(box);
-        } else if (event.channel === 'gallery-open-screen-share-picker') {
-            openScreenSharePicker(box.id).catch((error) => {
-                console.error('Could not open screen share picker:', error);
-                showToast('Could not load windows', 'error');
-            });
-        } else if (event.channel === 'gallery-escape') {
-            closeExpandedBox();
-        }
-    });
-    webview.addEventListener('did-fail-load', (event) => {
-        console.warn(`Box ${box.name || box.id} failed to load:`, event.errorDescription);
-        // -3 is an aborted load, which happens on every reload or new URL.
-        if (event.isMainFrame && event.errorCode !== -3) {
-            signalTracker.set(box.id, 'failed');
-        }
-    });
-    webview.addEventListener('render-process-gone', () => {
-        signalTracker.set(box.id, 'failed');
-    });
-    webview.addEventListener('dom-ready', () => {
-        const entry = elements.get(box.id);
-        if (!entry) {
-            return;
-        }
-
-        entry.webviewReady = true;
-        flushPendingCommands(entry);
-    });
-    webview.addEventListener('did-finish-load', () => {
-        sendCommand(box.id, { type: 'mute', muted: box.muted });
-    });
 
     expandButton.addEventListener('click', () => {
         toggleExpanded(root);
@@ -1531,7 +1501,22 @@ function normalizeScreenShareFormValue(rawValue: string, previousValue: string):
     });
 }
 
-function rememberScreenShareSource(box: GalleryBox, source: Partial<DesktopSource>): void {
+function handleGuestRequest(box: GalleryBox, request: GuestRequest): void {
+    if (request.type === 'screen-share-source') {
+        rememberScreenShareSource(box, request.source);
+    } else if (request.type === 'screen-share-ended') {
+        resetScreenShareSource(box);
+    } else if (request.type === 'open-screen-share-picker') {
+        openScreenSharePicker(box.id).catch((error) => {
+            console.error('Could not open screen share picker:', error);
+            showToast('Could not load windows', 'error');
+        });
+    } else if (request.type === 'escape') {
+        closeExpandedBox();
+    }
+}
+
+function rememberScreenShareSource(box: GalleryBox, source: { id: string }): void {
     if (box.type !== 'SS') {
         return;
     }
@@ -1539,7 +1524,7 @@ function rememberScreenShareSource(box: GalleryBox, source: Partial<DesktopSourc
     const value = parseScreenShareValue(box.value);
     box.value = serializeScreenShareValue({
         ...value,
-        sourceId: String(source.id ?? ''),
+        sourceId: source.id,
         sourceName: '',
         displayId: '',
     });
@@ -1556,7 +1541,6 @@ function resetScreenShareSource(box: GalleryBox): void {
         return;
     }
 
-    alertController.clearBox(box.id);
     const value = parseScreenShareValue(box.value);
     box.value = serializeScreenShareValue({
         ...value,
@@ -1568,8 +1552,9 @@ function resetScreenShareSource(box: GalleryBox): void {
 
     const entry = elements.get(box.id);
     if (entry) {
+        entry.session.resetHealth();
         setValueField(entry.form, box.type, box.value);
-        sendCommand(box.id, { type: 'reset-screen-share' });
+        entry.session.send({ type: 'reset-screen-share' });
     }
 }
 
@@ -1793,65 +1778,16 @@ function loadWebview(box: GalleryBox, forceReload = false): void {
     const src = getPlayerUrl(box, settings);
     entry.emptyState.classList.toggle('hidden', Boolean(src));
     entry.webview.classList.toggle('hidden', !src);
-
-    if (!src) {
-        signalTracker.set(box.id, null);
-        return;
-    }
-
-    if (entry.webview.getAttribute('src') === src) {
-        if (forceReload) {
-            alertController.clearBox(box.id);
-            if (entry.webviewReady) {
-                signalTracker.set(box.id, 'loading');
-                entry.webview.reloadIgnoringCache();
-            }
-        }
-        updateStatusBar();
-        return;
-    }
-
-    entry.webviewReady = false;
-    entry.pendingCommands = [];
-    alertController.clearBox(box.id);
-    signalTracker.set(box.id, 'loading');
-    entry.webview.src = src;
+    entry.session.load(src, forceReload);
 }
 
-function flushPendingCommands(entry: BoxElements): void {
-    const commands = entry.pendingCommands.splice(0);
-    commands.forEach((command) => {
-        entry.webview.send('gallery-command', command);
-    });
+function sendCommand(boxId: string, command: GalleryCommand): void {
+    elements.get(boxId)?.session.send(command);
 }
 
-function sendCommand(boxId: string, command: Record<string, unknown>): void {
-    const entry = elements.get(boxId);
-    if (!entry) {
-        return;
-    }
-
-    if (!entry.webviewReady) {
-        entry.pendingCommands.push(command);
-        return;
-    }
-
-    try {
-        entry.webview.send('gallery-command', command);
-    } catch (error) {
-        entry.webviewReady = false;
-        entry.pendingCommands.push(command);
-        console.warn(`Box ${boxId} is not ready for player command yet:`, error);
-    }
-}
-
-function syncAudioCommands(box: GalleryBox): void {
-    sendCommand(box.id, {
-        type: 'audio-levels',
-        enabled: settings.audioLevels,
-        phaseMetricsEnabled: settings.alertAudioPhaseMismatch,
-    });
-    sendCommand(box.id, { type: 'mono-output', enabled: settings.monoOutput });
+// Sends the box's mute and the audio and YouTube settings to its player.
+function syncPlayerConfig(box: GalleryBox): void {
+    elements.get(box.id)?.session.syncConfig();
 }
 
 function applyMute(boxId: string, forceMuted?: boolean): void {
@@ -1866,7 +1802,7 @@ function applyMute(boxId: string, forceMuted?: boolean): void {
     entry.muteButton.innerHTML = icon(box.muted ? 'volume-x' : 'volume-2');
     syncMuteButtonTitle(entry.muteButton, box.muted);
     syncBoxLabel(box.id);
-    sendCommand(box.id, { type: 'mute', muted: box.muted });
+    syncPlayerConfig(box);
 }
 
 function toggleMute(boxId: string, forceMuted?: boolean): void {
@@ -1943,11 +1879,9 @@ function forgetBox(boxId: string): void {
     if (root) {
         fadeOutAndRemove(root);
     }
+    const session = elements.get(boxId)?.session;
     elements.delete(boxId);
-    meterClipHoldUntil.delete(boxId);
-    meterStates.delete(boxId);
-    signalTracker.set(boxId, null);
-    alertController.clearBox(boxId);
+    session?.dispose();
 }
 
 // The box is already gone from the wall's state; this only lets it fade before it leaves the page.
@@ -2003,27 +1937,31 @@ function moveBox(sourceId: string, targetId: string): void {
     restartRotation();
 }
 
-function updateMeter(canvas: HTMLCanvasElement, payload: LevelPayload): void {
+function clearMeter(canvas: HTMLCanvasElement, boxId: string): void {
+    canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
+    meterClipHoldUntil.delete(boxId);
+    meterStates.delete(boxId);
+}
+
+function updateMeter(canvas: HTMLCanvasElement, boxId: string, reading: LevelReading): void {
     if (!settings.audioLevels) {
-        canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height);
-        meterClipHoldUntil.delete(payload.boxId);
-        meterStates.delete(payload.boxId);
+        clearMeter(canvas, boxId);
         return;
     }
 
-    updateMeterClipHold(payload);
-    const state = meterStates.get(payload.boxId) ?? {
+    updateMeterClipHold(boxId, reading);
+    const state = meterStates.get(boxId) ?? {
         canvas,
         latest: { left: meterFloorDb, right: meterFloorDb },
         shown: { left: meterFloorDb, right: meterFloorDb },
         dirty: true,
     };
     state.canvas = canvas;
-    state.latest = { left: payload.left, right: payload.right };
-    state.shown.left = Math.max(state.shown.left, payload.left);
-    state.shown.right = Math.max(state.shown.right, payload.right);
+    state.latest = { left: reading.left, right: reading.right };
+    state.shown.left = Math.max(state.shown.left, reading.left);
+    state.shown.right = Math.max(state.shown.right, reading.right);
     state.dirty = true;
-    meterStates.set(payload.boxId, state);
+    meterStates.set(boxId, state);
 
     if (!meterFrame) {
         lastMeterFrameAt = performance.now();
@@ -2071,19 +2009,19 @@ function drawMeter(state: MeterState, boxId: string): void {
     drawClipHoldTiles(context, boxId);
 }
 
-function updateMeterClipHold(payload: LevelPayload): void {
+function updateMeterClipHold(boxId: string, reading: LevelReading): void {
     const now = performance.now();
-    const hold = meterClipHoldUntil.get(payload.boxId) ?? { left: 0, right: 0 };
+    const hold = meterClipHoldUntil.get(boxId) ?? { left: 0, right: 0 };
     const holdUntil = now + 2000;
 
-    if (payload.left >= audioClippingDb) {
+    if (reading.left >= audioClippingDb) {
         hold.left = holdUntil;
     }
-    if (payload.right >= audioClippingDb) {
+    if (reading.right >= audioClippingDb) {
         hold.right = holdUntil;
     }
 
-    meterClipHoldUntil.set(payload.boxId, hold);
+    meterClipHoldUntil.set(boxId, hold);
 }
 
 function drawClipHoldTiles(context: CanvasRenderingContext2D, boxId: string): void {
@@ -2160,10 +2098,7 @@ function updateAllSettings(): void {
     syncSettingsFromControls();
     syncRotationControlsVisibility();
     alertController.clearDisabled();
-    boxes.forEach((box) => {
-        sendCommand(box.id, { type: 'auto-live', enabled: settings.autoLive });
-        syncAudioCommands(box);
-    });
+    boxes.forEach(syncPlayerConfig);
     saveState();
     restartRotation();
 }
@@ -2172,7 +2107,7 @@ function saveSettingsFromDialog(): void {
     const previousJwServerHost = settings.jwServerHost;
     syncSettingsFromControls();
     alertController.clearDisabled();
-    boxes.forEach(syncAudioCommands);
+    boxes.forEach(syncPlayerConfig);
     applyUiZoom();
     saveState();
 

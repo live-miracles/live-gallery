@@ -1,13 +1,5 @@
 import { GalleryBox, GallerySettings } from './utils.js';
 
-export type LevelPayload = {
-    boxId: string;
-    left: number;
-    right: number;
-    correlation?: number | null;
-    monoLossDb?: number | null;
-};
-
 export type AlertKind =
     | 'video-buffering'
     | 'video-repeated-buffering'
@@ -18,12 +10,6 @@ export type AlertKind =
     | 'audio-channel-missing'
     | 'audio-imbalance'
     | 'audio-phase-mismatch';
-
-export type HealthPayload = {
-    boxId: string;
-    kind: AlertKind;
-    active: boolean;
-};
 
 type AlertRecord = {
     boxId: string;
@@ -39,22 +25,6 @@ type AlertRecord = {
     resolvedAt?: number;
     // Acknowledged alerts stop beeping but keep the box red until they clear.
     acknowledged?: boolean;
-};
-
-type AudioHealthState = {
-    hasSignal: boolean;
-    silentSince: number;
-    lastNotSilentAt: number;
-    channelMissingSince: number;
-    imbalanceSince: number;
-    phaseSamples: { bad: boolean; correlation: number; monoLossDb: number }[];
-    phaseBadCount: number;
-    phaseCorrelationSum: number;
-    phaseMonoLossSum: number;
-    clippingEvents: number[];
-    lastClippingNoticeAt: number;
-    dropoutSamples: boolean[];
-    wasSignal: boolean;
 };
 
 type BoxEntry = {
@@ -83,29 +53,9 @@ const alertMinimumActiveMs = 5000;
 const alertBeepIntervalMs = 1000;
 const alertBeepMaxActiveMs = 30 * 1000;
 const alertBeepBaseGain = 0.27;
-const audioSignalDb = -50;
-const audioPhaseSignalDb = -75;
-const audioSilentDb = -85;
-const audioSilentAlertMs = 15000;
-const audioSilentRecentSignalMs = 60 * 1000;
-const audioChannelMissingAlertMs = 15000;
-const audioImbalanceDb = 20;
-const audioImbalanceAlertMs = 20000;
-const audioPhaseMismatchCorrelation = -0.4;
-const audioPhaseMismatchMonoLossDb = -5;
-const audioPhaseMismatchAverageCorrelation = -0.35;
-const audioPhaseMismatchBadRatio = 0.6;
-const audioPhaseMismatchWindowRounds = 20;
-const audioPhaseMismatchMinimumRounds = 20;
-const audioDropoutWindowRounds = 10;
-const audioDropoutCount = 3;
-// Clipping means reaching digital full scale. Mastered music routinely peaks between
-// -1 and 0 dBFS, so a lower threshold flags normal loud audio as clipping.
-export const audioClippingDb = 0;
-const audioClippingWindowMs = 7000;
-const audioClippingCooldownMs = 1000;
-const audioClippingCount = 5;
 
+// Keeps the alert records the detectors (audio-health.ts, video-health.ts) report, their
+// saved history, the beep and each box's alert banner.
 export function createAlertController({
     settings,
     boxes,
@@ -138,181 +88,8 @@ export function createAlertController({
             });
         saveHistory();
     });
-    const audioHealth = new Map<string, AudioHealthState>();
     const alertResolveTimers = new Map<string, number>();
     let alertBeepTimer = 0;
-
-    function updateFromHealth(payload: HealthPayload): void {
-        setAlert(payload.boxId, payload.kind, payload.active);
-    }
-
-    function updateAudioHealth(payload: LevelPayload): void {
-        const db = Math.max(payload.left, payload.right);
-        const now = Date.now();
-        const state = audioHealth.get(payload.boxId) ?? {
-            hasSignal: false,
-            silentSince: 0,
-            lastNotSilentAt: 0,
-            channelMissingSince: 0,
-            imbalanceSince: 0,
-            phaseSamples: [],
-            phaseBadCount: 0,
-            phaseCorrelationSum: 0,
-            phaseMonoLossSum: 0,
-            clippingEvents: [],
-            lastClippingNoticeAt: 0,
-            dropoutSamples: [],
-            wasSignal: false,
-        };
-
-        const isSignal = db > audioSignalDb;
-        const isSilent = db < audioSilentDb;
-        const leftSignal = payload.left > audioSignalDb;
-        const rightSignal = payload.right > audioSignalDb;
-        const leftPhaseSignal = payload.left > audioPhaseSignalDb;
-        const rightPhaseSignal = payload.right > audioPhaseSignalDb;
-        const leftSilent = payload.left < audioSilentDb;
-        const rightSilent = payload.right < audioSilentDb;
-        const oneChannelMissing = (leftSignal && rightSilent) || (rightSignal && leftSilent);
-        const channelDifference = Math.abs(payload.left - payload.right);
-        const isImbalanced =
-            state.hasSignal && leftSignal && rightSignal && channelDifference >= audioImbalanceDb;
-        const isPhaseMismatch =
-            state.hasSignal &&
-            leftPhaseSignal &&
-            rightPhaseSignal &&
-            payload.correlation !== null &&
-            payload.correlation !== undefined &&
-            payload.monoLossDb !== null &&
-            payload.monoLossDb !== undefined &&
-            payload.correlation <= audioPhaseMismatchCorrelation &&
-            payload.monoLossDb <= audioPhaseMismatchMonoLossDb;
-        const hasPhaseMetricsPayload =
-            payload.correlation !== undefined || payload.monoLossDb !== undefined;
-
-        if (isSignal) {
-            state.hasSignal = true;
-            state.lastNotSilentAt = now;
-            state.silentSince = 0;
-            setAlert(payload.boxId, 'audio-silent', false);
-        } else if (state.hasSignal && isSilent) {
-            state.silentSince ||= now;
-            setAlert(
-                payload.boxId,
-                'audio-silent',
-                now - state.silentSince >= audioSilentAlertMs &&
-                    now - state.lastNotSilentAt <= audioSilentRecentSignalMs,
-            );
-        } else {
-            state.lastNotSilentAt = now;
-            state.silentSince = 0;
-            setAlert(payload.boxId, 'audio-silent', false);
-        }
-
-        if (state.hasSignal && oneChannelMissing) {
-            state.channelMissingSince ||= now;
-            setAlert(
-                payload.boxId,
-                'audio-channel-missing',
-                now - state.channelMissingSince >= audioChannelMissingAlertMs,
-            );
-        } else {
-            state.channelMissingSince = 0;
-            setAlert(payload.boxId, 'audio-channel-missing', false);
-        }
-
-        if (isImbalanced) {
-            state.imbalanceSince ||= now;
-            setAlert(
-                payload.boxId,
-                'audio-imbalance',
-                now - state.imbalanceSince >= audioImbalanceAlertMs,
-            );
-        } else {
-            state.imbalanceSince = 0;
-            setAlert(payload.boxId, 'audio-imbalance', false);
-        }
-
-        if (hasPhaseMetricsPayload) {
-            if (
-                state.hasSignal &&
-                leftPhaseSignal &&
-                rightPhaseSignal &&
-                payload.correlation !== null &&
-                payload.correlation !== undefined &&
-                payload.monoLossDb !== null &&
-                payload.monoLossDb !== undefined
-            ) {
-                state.phaseSamples.push({
-                    bad: isPhaseMismatch,
-                    correlation: payload.correlation,
-                    monoLossDb: payload.monoLossDb,
-                });
-                state.phaseBadCount += isPhaseMismatch ? 1 : 0;
-                state.phaseCorrelationSum += payload.correlation;
-                state.phaseMonoLossSum += payload.monoLossDb;
-
-                const staleSample =
-                    state.phaseSamples.length > audioPhaseMismatchWindowRounds
-                        ? state.phaseSamples.shift()
-                        : undefined;
-                if (staleSample) {
-                    state.phaseBadCount -= staleSample.bad ? 1 : 0;
-                    state.phaseCorrelationSum -= staleSample.correlation;
-                    state.phaseMonoLossSum -= staleSample.monoLossDb;
-                }
-
-                const badRatio = state.phaseBadCount / state.phaseSamples.length;
-                const averageCorrelation = state.phaseCorrelationSum / state.phaseSamples.length;
-                const averageMonoLossDb = state.phaseMonoLossSum / state.phaseSamples.length;
-
-                setAlert(
-                    payload.boxId,
-                    'audio-phase-mismatch',
-                    state.phaseSamples.length >= audioPhaseMismatchMinimumRounds &&
-                        badRatio >= audioPhaseMismatchBadRatio &&
-                        averageCorrelation <= audioPhaseMismatchAverageCorrelation &&
-                        averageMonoLossDb <= audioPhaseMismatchMonoLossDb,
-                );
-            } else {
-                resetPhaseSamples(state);
-                setAlert(payload.boxId, 'audio-phase-mismatch', false);
-            }
-        }
-
-        const isDropout = state.hasSignal && state.wasSignal && isSilent;
-        state.dropoutSamples.push(isDropout);
-        state.dropoutSamples = state.dropoutSamples.slice(-audioDropoutWindowRounds);
-        setAlert(
-            payload.boxId,
-            'audio-dropouts',
-            state.dropoutSamples.filter(Boolean).length >= audioDropoutCount,
-        );
-
-        const isClipping = db >= audioClippingDb;
-        if (isClipping && now - state.lastClippingNoticeAt >= audioClippingCooldownMs) {
-            state.clippingEvents.push(now);
-            state.lastClippingNoticeAt = now;
-        }
-        state.clippingEvents = state.clippingEvents.filter(
-            (time) => now - time <= audioClippingWindowMs,
-        );
-        setAlert(
-            payload.boxId,
-            'audio-clipping',
-            state.clippingEvents.length >= audioClippingCount,
-        );
-
-        state.wasSignal = isSignal;
-        audioHealth.set(payload.boxId, state);
-    }
-
-    function resetPhaseSamples(state: AudioHealthState): void {
-        state.phaseSamples = [];
-        state.phaseBadCount = 0;
-        state.phaseCorrelationSum = 0;
-        state.phaseMonoLossSum = 0;
-    }
 
     function clearBox(boxId: string): void {
         Array.from(alerts.keys())
@@ -326,7 +103,6 @@ export function createAlertController({
                 }
                 alerts.delete(key);
             });
-        audioHealth.delete(boxId);
         render();
     }
 
@@ -340,7 +116,6 @@ export function createAlertController({
             }
         });
         alerts.clear();
-        audioHealth.clear();
         render();
     }
 
@@ -477,6 +252,8 @@ export function createAlertController({
         acknowledge(Array.from(alerts.values()).filter((alert) => alert.active));
     }
 
+    // Records what a detector decided. An alert stays up at least alertMinimumActiveMs, so a
+    // flapping problem does not flash the box; disabled alerts never go up.
     function setAlert(boxId: string, kind: AlertKind, active: boolean): void {
         if (!isAlertEnabled(kind)) {
             active = false;
@@ -647,8 +424,7 @@ export function createAlertController({
         render,
         renderList,
         resetAll,
-        updateAudioHealth,
-        updateFromHealth,
+        set: setAlert,
     };
 }
 

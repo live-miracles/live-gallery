@@ -160,22 +160,11 @@ export function deserializeBoxes(value: string | null): GalleryBox[] {
         });
 }
 
-export function settingsToParams(settings: GallerySettings): URLSearchParams {
-    const params = new URLSearchParams();
-    params.set('audioLevels', settings.audioLevels ? '1' : '0');
-    params.set('audioPhaseMetrics', settings.alertAudioPhaseMismatch ? '1' : '0');
-    params.set('monoOutput', settings.monoOutput ? '1' : '0');
-    params.set('muteRotation', settings.muteRotation ? '1' : '0');
-    params.set('rotationBoxes', settings.rotationBoxes);
-    params.set('rotationTime', String(settings.rotationTime));
-    params.set('autoLive', settings.autoLive ? '1' : '0');
-    return params;
-}
-
+// The URL a box loads. Only the app's own player pages get parameters (the source to play);
+// settings reach the player as commands (see box-session.ts), never through the URL, so a
+// third-party player sees only its own parameters and a settings change keeps every URL.
 export function getPlayerUrl(box: GalleryBox, settings: GallerySettings): string {
-    const params = settingsToParams(settings);
-    params.set('boxId', box.id);
-    params.set('value', box.value);
+    const params = new URLSearchParams({ value: box.value });
 
     if (box.type === 'SS') {
         return new URL(`screen-share.html?${params.toString()}`, window.location.href).toString();
@@ -203,26 +192,31 @@ export function getPlayerUrl(box: GalleryBox, settings: GallerySettings): string
     }
 
     if (box.type === 'YT') {
-        params.set('origin', youtubeEmbedOrigin);
-        params.set('playsinline', '1');
-        params.set('widget_referrer', youtubeEmbedOrigin);
-        return `https://www.youtube.com/embed/${extractYouTubeId(box.value)}?autoplay=1&enablejsapi=1&iv_load_policy=3&${params.toString()}`;
+        const embedParams = new URLSearchParams({
+            autoplay: '1',
+            enablejsapi: '1',
+            iv_load_policy: '3',
+            origin: youtubeEmbedOrigin,
+            playsinline: '1',
+            widget_referrer: youtubeEmbedOrigin,
+        });
+        return `https://www.youtube.com/embed/${extractYouTubeId(box.value)}?${embedParams.toString()}`;
     }
 
     if (box.type === 'JW') {
         const url = `${normalizeJwServerHost(settings.jwServerHost)}${box.value}`;
         const separator = url.includes('?') ? '&' : '?';
-        return `${url}${separator}viewUnpublished=True&${params.toString()}`;
+        return `${url}${separator}viewUnpublished=True`;
     }
 
     if (box.type === 'VC') {
-        return `https://player.vdocipher.com/live?liveId=${box.value}&preview=true&autoplay=1&${params.toString()}`;
+        return `https://player.vdocipher.com/live?liveId=${box.value}&preview=true&autoplay=1`;
     }
 
     return box.value;
 }
 
-// The same URL the box loads, minus the gallery's own parameters. YouTube boxes copy
+// The same URL the box loads. YouTube boxes copy
 // the watch link instead: embed URLs only play when the request carries a referrer
 // (the app adds one), so opened directly in a browser they fail with Error 153.
 // Boxes that play through one of the app's built-in player pages copy their media URL,
@@ -246,10 +240,7 @@ export function getSourceUrl(box: GalleryBox, settings: GallerySettings): string
         return box.value.trim();
     }
 
-    const url = new URL(playerUrl);
-    const internalParams = [...settingsToParams(settings).keys(), 'boxId', 'value'];
-    internalParams.forEach((name) => url.searchParams.delete(name));
-    return url.toString();
+    return playerUrl;
 }
 
 function normalizeJwServerHost(value: string): string {

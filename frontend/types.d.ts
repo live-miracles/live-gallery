@@ -1,4 +1,4 @@
-export {};
+import type { DesktopSource as SharedDesktopSource } from '../shared/guest-protocol.js';
 
 declare global {
     type PresetBox = {
@@ -12,12 +12,7 @@ declare global {
         boxes: PresetBox[];
     };
 
-    type DesktopSource = {
-        id: string;
-        name: string;
-        displayId: string;
-        thumbnail: string;
-    };
+    type DesktopSource = SharedDesktopSource;
 
     interface Window {
         liveGallery: {

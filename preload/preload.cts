@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { DesktopSource } from '../shared/guest-protocol.js';
 
 contextBridge.exposeInMainWorld('liveGallery', {
     guestPreloadUrl: pathToFileURL(path.join(__dirname, 'guest-preload.cjs')).toString(),
@@ -83,11 +84,4 @@ type PresetBox = {
 type SavedPreset = {
     name: string;
     boxes: PresetBox[];
-};
-
-type DesktopSource = {
-    id: string;
-    name: string;
-    displayId: string;
-    thumbnail: string;
 };
