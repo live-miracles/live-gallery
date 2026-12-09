@@ -23,16 +23,11 @@ The docs are published on the org site (`live-miracles.github.io`, `/projects/li
 
 **Documentation is part of every change.** When you add or change a feature, alert, threshold or setting, update every page that describes it in the same change (search `docs/` and `README.md` for its name). Remove or correct text the change makes wrong; don't just append. A stale statement is worse than a missing one. Alert thresholds in `docs/3-reference/1-alerts.md` and the Settings dialog must match `frontend/alerts.ts` and `preload/guest-preload.cts`.
 
-**Keep the docs concise.** Readers are users, and the docs answer two questions only: what can this app do (so someone curious learns about features they didn't know existed), and how do I do the non-obvious things.
+CI fails on a broken relative link or anchor in `README.md` or `docs/`, and on a docs page that `docs/README.md` does not link to. The checker lives in the org site repository; with a sibling checkout, run `node ../live-miracles.github.io/scripts/check-docs.js .` before committing doc changes.
 
-- Don't explain what the UI already makes obvious: no button-by-button tours, no "click X to do X". Mention a control only when it hides something worth knowing.
-- Do highlight features a new user wouldn't guess: importing a wall from YouTube links, rotating audio over a box range, the phase-mismatch alert, monitoring Zoom through a virtual audio cable.
-- State thresholds and limits exactly; leave out implementation detail.
-- Say each thing once, in the page it belongs to, and link to it from elsewhere. No changelog-style narration or speculative options.
+## Coding standards
 
-CI fails on a broken relative link or anchor in `README.md` or `docs/`, and on a docs page that `docs/README.md` does not link to. The checker lives in the org site repository; with a sibling checkout, run `node ../live-miracles.github.io/scripts/check-docs.js .` before committing doc changes. To preview the rendered pages, run `LOCAL_PROJECTS=live-gallery=../live-gallery npm run dev` in the site repository.
-
-Releases carry one installer per platform plus the updater metadata (`electron-builder` config in `package.json`); don't add targets without reason, since a long asset list confuses new users.
+Read [CODING_STANDARDS.md](CODING_STANDARDS.md) before writing code, tests or docs: design, TypeScript, test and docs-writing rules, and the release asset rule.
 
 ## Pre-commit checks
 
@@ -49,6 +44,10 @@ Never run `git push` (or force-push, tag, or open/merge a PR) unless the user ex
 ### Issue tracker
 
 Issues are tracked in GitHub Issues (`live-miracles/live-gallery`) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
