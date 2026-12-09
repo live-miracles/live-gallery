@@ -1,4 +1,5 @@
-import { GalleryBox, GallerySettings } from './utils.js';
+import { isAlertEnabled, type GallerySettings } from './settings.js';
+import type { GalleryBox } from './utils.js';
 
 export type AlertKind =
     | 'video-buffering'
@@ -121,7 +122,7 @@ export function createAlertController({
 
     function clearDisabled(): void {
         Array.from(alerts.values()).forEach((alert) => {
-            if (!isAlertEnabled(alert.kind)) {
+            if (!isAlertEnabled(settings, alert.kind)) {
                 setAlert(alert.boxId, alert.kind, false);
             }
         });
@@ -255,7 +256,7 @@ export function createAlertController({
     // Records what a detector decided. An alert stays up at least alertMinimumActiveMs, so a
     // flapping problem does not flash the box; disabled alerts never go up.
     function setAlert(boxId: string, kind: AlertKind, active: boolean): void {
-        if (!isAlertEnabled(kind)) {
+        if (!isAlertEnabled(settings, kind)) {
             active = false;
         }
 
@@ -340,21 +341,6 @@ export function createAlertController({
 
         window.clearTimeout(timer);
         alertResolveTimers.delete(key);
-    }
-
-    function isAlertEnabled(kind: AlertKind): boolean {
-        const enabled: Record<AlertKind, boolean> = {
-            'video-buffering': settings.alertVideoBuffering,
-            'video-repeated-buffering': settings.alertVideoRepeatedBuffering,
-            'video-frozen': settings.alertVideoFrozen,
-            'audio-silent': settings.alertAudioSilent,
-            'audio-dropouts': settings.alertAudioDropouts,
-            'audio-clipping': settings.alertAudioClipping,
-            'audio-channel-missing': settings.alertAudioChannelMissing,
-            'audio-imbalance': settings.alertAudioImbalance,
-            'audio-phase-mismatch': settings.alertAudioPhaseMismatch,
-        };
-        return enabled[kind];
     }
 
     function syncAlertBeepLoop(activeAlerts: AlertRecord[]): void {

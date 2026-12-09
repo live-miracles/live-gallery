@@ -1,8 +1,8 @@
 import {
     BoxType,
     GalleryBox,
-    GallerySettings,
     deserializeBoxes,
+    readBoxes,
     detectSource,
     extractYouTubeId,
     getPlayerUrl,
@@ -16,6 +16,16 @@ import { createBoxSession, type BoxSession, type GuestRequest } from './box-sess
 import { boxBaseWidth, computeFitLayout } from './fit-layout.js';
 import { icon, type IconName } from './icons.js';
 import { createPresetController } from './presets.js';
+import {
+    alertKinds,
+    alertSettingKeys,
+    clampAlertVolume,
+    clampBoxZoom,
+    defaultSettings,
+    maxBoxZoomPercent,
+    minBoxZoomPercent,
+    readSettings,
+} from './settings.js';
 import {
     createSignalTracker,
     getRotationSyntaxError,
@@ -100,17 +110,10 @@ const alertVolumeValue = mustGet<HTMLElement>('alert-volume-value');
 const alertVolumePopover = mustGet<HTMLElement>('alert-volume-popover');
 const alertSoundControl = mustGet<HTMLElement>('alert-sound-control');
 const audioOutputButton = mustGet<HTMLButtonElement>('audio-output');
-const alertVideoBufferingInput = mustGet<HTMLInputElement>('alert-video-buffering');
-const alertVideoRepeatedBufferingInput = mustGet<HTMLInputElement>(
-    'alert-video-repeated-buffering',
-);
-const alertVideoFrozenInput = mustGet<HTMLInputElement>('alert-video-frozen');
-const alertAudioSilentInput = mustGet<HTMLInputElement>('alert-audio-silent');
-const alertAudioDropoutsInput = mustGet<HTMLInputElement>('alert-audio-dropouts');
-const alertAudioClippingInput = mustGet<HTMLInputElement>('alert-audio-clipping');
-const alertAudioChannelMissingInput = mustGet<HTMLInputElement>('alert-audio-channel-missing');
-const alertAudioImbalanceInput = mustGet<HTMLInputElement>('alert-audio-imbalance');
-const alertAudioPhaseMismatchInput = mustGet<HTMLInputElement>('alert-audio-phase-mismatch');
+const alertInputs = alertKinds.map((kind) => ({
+    key: alertSettingKeys[kind],
+    input: mustGet<HTMLInputElement>(`alert-${kind}`),
+}));
 const presetMenu = mustGet<HTMLDetailsElement>('preset-menu');
 const presetLabel = mustGet<HTMLElement>('preset-label');
 const savedPresetList = mustGet<HTMLElement>('saved-preset-list');
@@ -153,33 +156,8 @@ const settingsForm = mustGet<HTMLFormElement>('settings-form');
 const jwServerHostInput = mustGet<HTMLInputElement>('jw-server-host');
 const uiZoomInput = mustGet<HTMLSelectElement>('ui-zoom');
 
-const settings: GallerySettings = {
-    audioLevels: true,
-    monoOutput: false,
-    boxZoom: 100,
-    fitLayout: true,
-    uiZoom: 100,
-    muteRotation: false,
-    rotationBoxes: '',
-    rotationTime: 5,
-    autoLive: true,
-    jwServerHost: 'https://your.website.com/Player/Index/',
-    alertSound: true,
-    alertVolume: 100,
-    alertVideoBuffering: true,
-    alertVideoRepeatedBuffering: true,
-    alertVideoFrozen: true,
-    alertAudioSilent: true,
-    alertAudioDropouts: true,
-    alertAudioClipping: true,
-    alertAudioChannelMissing: true,
-    alertAudioImbalance: true,
-    alertAudioPhaseMismatch: true,
-};
+const settings = defaultSettings();
 
-const minBoxZoomPercent = 50;
-const uiZoomOptions = [75, 90, 100, 110, 125, 150, 175, 200];
-const maxBoxZoomPercent = 1000;
 // Zoom steps: 5% below 100%, then a tenth of each hundred (10% from 100%, 20% from
 // 200%, 30% from 300%, ...), always landing exactly on every hundred.
 const boxZoomStops = (() => {
@@ -271,13 +249,6 @@ function mustGet<T extends HTMLElement>(id: string): T {
         throw new Error(`Missing #${id}`);
     }
     return element as T;
-}
-
-function clampBoxZoom(percent: number): number {
-    if (!Number.isFinite(percent)) {
-        return 100;
-    }
-    return Math.max(minBoxZoomPercent, Math.min(maxBoxZoomPercent, Math.round(percent)));
 }
 
 function updateStatusBar(): void {
@@ -847,15 +818,9 @@ function syncSettingsFromControls(): void {
     settings.autoLive = autoLiveInput.checked;
     settings.jwServerHost = jwServerHostInput.value.trim();
     settings.uiZoom = Number(uiZoomInput.value) || 100;
-    settings.alertVideoBuffering = alertVideoBufferingInput.checked;
-    settings.alertVideoRepeatedBuffering = alertVideoRepeatedBufferingInput.checked;
-    settings.alertVideoFrozen = alertVideoFrozenInput.checked;
-    settings.alertAudioSilent = alertAudioSilentInput.checked;
-    settings.alertAudioDropouts = alertAudioDropoutsInput.checked;
-    settings.alertAudioClipping = alertAudioClippingInput.checked;
-    settings.alertAudioChannelMissing = alertAudioChannelMissingInput.checked;
-    settings.alertAudioImbalance = alertAudioImbalanceInput.checked;
-    settings.alertAudioPhaseMismatch = alertAudioPhaseMismatchInput.checked;
+    alertInputs.forEach(({ key, input }) => {
+        settings[key] = input.checked;
+    });
 }
 
 function syncControlsFromSettings(): void {
@@ -866,15 +831,9 @@ function syncControlsFromSettings(): void {
     uiZoomInput.value = String(settings.uiZoom);
     syncAlertSoundControl();
     syncAudioOutputButton();
-    alertVideoBufferingInput.checked = settings.alertVideoBuffering;
-    alertVideoRepeatedBufferingInput.checked = settings.alertVideoRepeatedBuffering;
-    alertVideoFrozenInput.checked = settings.alertVideoFrozen;
-    alertAudioSilentInput.checked = settings.alertAudioSilent;
-    alertAudioDropoutsInput.checked = settings.alertAudioDropouts;
-    alertAudioClippingInput.checked = settings.alertAudioClipping;
-    alertAudioChannelMissingInput.checked = settings.alertAudioChannelMissing;
-    alertAudioImbalanceInput.checked = settings.alertAudioImbalance;
-    alertAudioPhaseMismatchInput.checked = settings.alertAudioPhaseMismatch;
+    alertInputs.forEach(({ key, input }) => {
+        input.checked = settings[key];
+    });
     syncRotationControlsVisibility();
     updateRotationBoxesValidity();
 }
@@ -909,43 +868,20 @@ function saveState(): void {
 function loadState(): void {
     const params = new URLSearchParams(window.location.search);
     const sharedBoxes = deserializeBoxes(params.get('boxes'));
-    const storedBoxes = JSON.parse(
-        localStorage.getItem('live-gallery-boxes') ?? '[]',
-    ) as GalleryBox[];
-    const storedSettings = JSON.parse(
-        localStorage.getItem('live-gallery-settings') ?? '{}',
-    ) as Partial<GallerySettings>;
+    const storedBoxes = readBoxes(readStoredJson('live-gallery-boxes'));
 
-    Object.assign(settings, storedSettings);
-    settings.audioLevels = true;
-    settings.jwServerHost = String(settings.jwServerHost ?? '');
-    settings.monoOutput = storedSettings.monoOutput ?? false;
-    settings.boxZoom = clampBoxZoom(storedSettings.boxZoom ?? 100);
-    settings.fitLayout = storedSettings.fitLayout ?? true;
-    settings.uiZoom = uiZoomOptions.includes(storedSettings.uiZoom ?? 100)
-        ? (storedSettings.uiZoom ?? 100)
-        : 100;
-    settings.alertSound = storedSettings.alertSound ?? true;
-    settings.alertVolume = clampAlertVolume(storedSettings.alertVolume ?? 100);
-    settings.alertVideoBuffering = storedSettings.alertVideoBuffering ?? true;
-    settings.alertVideoRepeatedBuffering = storedSettings.alertVideoRepeatedBuffering ?? true;
-    settings.alertVideoFrozen = storedSettings.alertVideoFrozen ?? true;
-    settings.alertAudioSilent = storedSettings.alertAudioSilent ?? true;
-    settings.alertAudioDropouts = storedSettings.alertAudioDropouts ?? true;
-    settings.alertAudioClipping = storedSettings.alertAudioClipping ?? true;
-    settings.alertAudioChannelMissing = storedSettings.alertAudioChannelMissing ?? true;
-    settings.alertAudioImbalance = storedSettings.alertAudioImbalance ?? true;
-    settings.alertAudioPhaseMismatch = storedSettings.alertAudioPhaseMismatch ?? true;
+    Object.assign(settings, readSettings(readStoredJson('live-gallery-settings')));
     syncControlsFromSettings();
     boxes.splice(0, boxes.length, ...(sharedBoxes.length > 0 ? sharedBoxes : storedBoxes));
 }
 
-function clampAlertVolume(value: number): number {
-    if (!Number.isFinite(value)) {
-        return 100;
+// A missing or unreadable entry reads as nothing, so the app starts with its defaults.
+function readStoredJson(key: string): unknown {
+    try {
+        return JSON.parse(localStorage.getItem(key) ?? 'null') as unknown;
+    } catch {
+        return null;
     }
-
-    return Math.max(0, Math.min(500, Math.round(value)));
 }
 
 // Works like a video player's volume control: the bell mutes and unmutes, the slider

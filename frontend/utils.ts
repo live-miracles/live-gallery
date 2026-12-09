@@ -1,3 +1,5 @@
+import type { GallerySettings } from './settings.js';
+
 export type BoxType = 'YT' | 'JW' | 'VC' | 'SS' | 'CU' | 'LF';
 
 export type GalleryBox = {
@@ -6,30 +8,6 @@ export type GalleryBox = {
     type: BoxType;
     value: string;
     muted: boolean;
-};
-
-export type GallerySettings = {
-    audioLevels: boolean;
-    monoOutput: boolean;
-    boxZoom: number;
-    fitLayout: boolean;
-    uiZoom: number;
-    muteRotation: boolean;
-    rotationBoxes: string;
-    rotationTime: number;
-    autoLive: boolean;
-    jwServerHost: string;
-    alertSound: boolean;
-    alertVolume: number;
-    alertVideoBuffering: boolean;
-    alertVideoRepeatedBuffering: boolean;
-    alertVideoFrozen: boolean;
-    alertAudioSilent: boolean;
-    alertAudioDropouts: boolean;
-    alertAudioClipping: boolean;
-    alertAudioChannelMissing: boolean;
-    alertAudioImbalance: boolean;
-    alertAudioPhaseMismatch: boolean;
 };
 
 const separator = '|';
@@ -43,7 +21,8 @@ export function createId(): string {
 export function extractYouTubeId(input: string): string {
     const trimmed = input.trim();
     try {
-        const url = new URL(trimmed);
+        // A link pasted without its scheme (youtube.com/watch?v=...) counts too.
+        const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`);
         const videoParam = url.searchParams.get('v');
         if (videoParam && youtubeIdPattern.test(videoParam)) {
             return videoParam;
@@ -132,6 +111,59 @@ export function makeBox(name = '', type: BoxType = 'YT', value = ''): GalleryBox
     return { id: createId(), name, type, value, muted: true };
 }
 
+// Boxes as saved or imported (the app's own storage, a saved or exported preset, or one
+// edited by hand): anything that is not a box is skipped, a missing or unknown field gets
+// its default, and a box without an id gets a new one, muted.
+export function readBoxes(value: unknown): GalleryBox[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+
+    return value
+        .filter(
+            (item): item is Record<string, unknown> => typeof item === 'object' && item !== null,
+        )
+        .map((item) => ({
+            id: typeof item.id === 'string' && item.id ? item.id : createId(),
+            name: typeof item.name === 'string' ? item.name : '',
+            type: toBoxType(item.type),
+            value: typeof item.value === 'string' ? item.value : '',
+            muted: typeof item.muted === 'boolean' ? item.muted : true,
+        }));
+}
+
+// A preset's boxes as new boxes: each gets a fresh id and starts muted.
+export function boxesFromPreset(value: unknown): GalleryBox[] {
+    return readBoxes(value).map((box) => makeBox(box.name, box.type, box.value));
+}
+
+// A wall from imported text: a preset's JSON, or one YouTube link (or video ID) per line
+// with an optional name before it ("Main hall https://youtu.be/..."). Other lines are
+// skipped; an unnamed box is named by its place among the links.
+export function parsePresetText(text: string): GalleryBox[] {
+    try {
+        return boxesFromPreset(JSON.parse(text) as unknown);
+    } catch {
+        return text
+            .split(/\r?\n/)
+            .map(parseYouTubeLine)
+            .filter((box): box is GalleryBox => box !== null)
+            .map((box, index) => (box.name ? box : { ...box, name: String(index + 1) }));
+    }
+}
+
+function parseYouTubeLine(line: string): GalleryBox | null {
+    const match = line.match(
+        /\b(?:https?:\/\/)?(?:(?:[a-z0-9-]+\.)*(?:youtube\.com|youtube-nocookie\.com)|youtu\.be)\/\S+/i,
+    );
+    const videoId = extractYouTubeId((match?.[0] ?? line).replace(/[),.;]+$/, ''));
+    if (!youtubeIdPattern.test(videoId)) {
+        return null;
+    }
+
+    return makeBox(match ? line.slice(0, match.index).trim() : '', 'YT', videoId);
+}
+
 export function serializeBoxes(boxes: GalleryBox[]): string {
     return boxes
         .map((box) =>
@@ -154,7 +186,7 @@ export function deserializeBoxes(value: string | null): GalleryBox[] {
             const [name = '', type = 'YT', boxValue = ''] = entry.split('.');
             return makeBox(
                 decodeURIComponent(name),
-                normalizeType(decodeURIComponent(type)),
+                toBoxType(decodeURIComponent(type)),
                 decodeURIComponent(boxValue),
             );
         });
@@ -248,7 +280,7 @@ function normalizeJwServerHost(value: string): string {
     return host.endsWith('/') ? host : `${host}/`;
 }
 
-function normalizeType(value: string): BoxType {
-    const allowed = new Set(['YT', 'JW', 'VC', 'SS', 'CU', 'LF']);
-    return allowed.has(value) ? (value as BoxType) : 'YT';
+function toBoxType(value: unknown): BoxType {
+    const allowed: readonly unknown[] = ['YT', 'JW', 'VC', 'SS', 'CU', 'LF'];
+    return allowed.includes(value) ? (value as BoxType) : 'YT';
 }

@@ -29,10 +29,10 @@ contextBridge.exposeInMainWorld('liveGallery', {
     reload: (): Promise<void> => ipcRenderer.invoke('gallery:reload') as Promise<void>,
     exportPreset: (boxes: PresetBox[]): Promise<boolean> =>
         ipcRenderer.invoke('gallery:export-preset', boxes) as Promise<boolean>,
-    importPreset: (): Promise<PresetBox[] | null> =>
-        ipcRenderer.invoke('gallery:import-preset') as Promise<PresetBox[] | null>,
-    importPresetFromClipboard: (): Promise<PresetBox[] | null> =>
-        ipcRenderer.invoke('gallery:import-preset-from-clipboard') as Promise<PresetBox[] | null>,
+    readPresetFile: (): Promise<string | null> =>
+        ipcRenderer.invoke('gallery:read-preset-file') as Promise<string | null>,
+    readClipboardText: (): Promise<string> =>
+        ipcRenderer.invoke('gallery:read-clipboard-text') as Promise<string>,
     listPresets: (): Promise<SavedPreset[]> =>
         ipcRenderer.invoke('gallery:list-presets') as Promise<SavedPreset[]>,
     savePreset: (name: string, boxes: PresetBox[]): Promise<SavedPreset[]> =>

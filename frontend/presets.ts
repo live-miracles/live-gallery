@@ -1,4 +1,4 @@
-import { BoxType, GalleryBox, makeBox } from './utils.js';
+import { GalleryBox, boxesFromPreset, parsePresetText } from './utils.js';
 import { icon } from './icons.js';
 
 type ToastVariant = 'success' | 'primary' | 'error';
@@ -57,12 +57,6 @@ export function createPresetController({
             type: box.type,
             value: box.value,
         }));
-    }
-
-    function presetToBoxes(presetBoxes: PresetBox[]): GalleryBox[] {
-        return presetBoxes.map((box) =>
-            makeBox(box.name, normalizePresetBoxType(box.type), box.value),
-        );
     }
 
     // The Preset button shows the name of the preset the wall was loaded from or saved as.
@@ -151,12 +145,20 @@ export function createPresetController({
         });
     }
 
-    function importPresetBoxes(presetBoxes: PresetBox[] | null): Promise<void> {
-        if (!presetBoxes) {
+    // Imports a preset file or the clipboard: a preset's JSON or a list of YouTube links.
+    // Nothing chosen does nothing; text with no boxes in it shows failureMessage.
+    function importPresetText(text: string | null, failureMessage: string): Promise<void> {
+        if (!text?.trim()) {
             return Promise.resolve();
         }
 
-        return replaceWall(presetToBoxes(presetBoxes), '', 'Preset imported');
+        const importedBoxes = parsePresetText(text);
+        if (importedBoxes.length === 0) {
+            showToast(failureMessage, 'error');
+            return Promise.resolve();
+        }
+
+        return replaceWall(importedBoxes, '', 'Preset imported');
     }
 
     function renderSavedPresets(presets: SavedPreset[]): void {
@@ -181,7 +183,7 @@ export function createPresetController({
             loadButton.title = preset.name;
             loadButton.addEventListener('click', () => {
                 replaceWall(
-                    presetToBoxes(preset.boxes),
+                    boxesFromPreset(preset.boxes),
                     preset.name,
                     `Loaded “${preset.name}”`,
                 ).catch((error) => {
@@ -381,8 +383,8 @@ export function createPresetController({
 
         importPresetButton.addEventListener('click', () => {
             window.liveGallery
-                .importPreset()
-                .then(importPresetBoxes)
+                .readPresetFile()
+                .then((text) => importPresetText(text, 'No boxes in that file'))
                 .catch((error) => {
                     console.error('Could not import preset:', error);
                     showToast('Import failed', 'error');
@@ -391,8 +393,10 @@ export function createPresetController({
 
         importPresetClipboardButton.addEventListener('click', () => {
             window.liveGallery
-                .importPresetFromClipboard()
-                .then(importPresetBoxes)
+                .readClipboardText()
+                .then((text) =>
+                    importPresetText(text, 'No preset or YouTube links on the clipboard'),
+                )
                 .catch((error) => {
                     console.error('Could not import preset from clipboard:', error);
                     showToast('Clipboard import failed', 'error');
@@ -412,9 +416,4 @@ export function createPresetController({
     return {
         refresh,
     };
-}
-
-function normalizePresetBoxType(type: string): BoxType {
-    const allowed = new Set<BoxType>(['YT', 'JW', 'VC', 'SS', 'CU', 'LF']);
-    return allowed.has(type as BoxType) ? (type as BoxType) : 'YT';
 }

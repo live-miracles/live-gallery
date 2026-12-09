@@ -32,7 +32,6 @@ const youtubeEmbedOrigin = 'https://live-gallery.local';
 const presetsFileName = 'presets.json';
 const minUiZoomPercent = 50;
 const maxUiZoomPercent = 200;
-const youtubeIdPattern = /^[a-zA-Z0-9_-]{11}$/;
 const shortcutWebContents = new WeakSet<Electron.WebContents>();
 let updatesAreConfigured = false;
 
@@ -79,7 +78,7 @@ ipcMain.handle('gallery:export-preset', async (event, boxes: PresetBox[]) => {
     await fs.writeFile(result.filePath, JSON.stringify(normalizePresetBoxes(boxes), null, 2));
     return true;
 });
-ipcMain.handle('gallery:import-preset', async (event) => {
+ipcMain.handle('gallery:read-preset-file', async (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     const options: Electron.OpenDialogOptions = {
         filters: [{ name: 'JSON', extensions: ['json'] }],
@@ -92,16 +91,9 @@ ipcMain.handle('gallery:import-preset', async (event) => {
         return null;
     }
 
-    return readPresetFile(result.filePaths[0]);
+    return fs.readFile(result.filePaths[0], 'utf8');
 });
-ipcMain.handle('gallery:import-preset-from-clipboard', () => {
-    const raw = clipboard.readText();
-    if (!raw.trim()) {
-        return null;
-    }
-
-    return parseClipboardPreset(raw);
-});
+ipcMain.handle('gallery:read-clipboard-text', () => clipboard.readText());
 ipcMain.handle('gallery:list-presets', () => readSavedPresets());
 ipcMain.handle('gallery:save-preset', async (_event, name: string, boxes: PresetBox[]) => {
     const presetName = normalizePresetName(name);
@@ -539,94 +531,10 @@ function normalizePresetBoxes(value: unknown): PresetBox[] {
     });
 }
 
-function parseClipboardPreset(raw: string): PresetBox[] {
-    try {
-        return normalizePresetBoxes(JSON.parse(raw) as unknown);
-    } catch {
-        const boxes = parseYouTubePresetLines(raw);
-        if (boxes.length > 0) {
-            return boxes;
-        }
-        throw new Error('Clipboard does not contain a preset or YouTube links.');
-    }
-}
-
-function parseYouTubePresetLines(raw: string): PresetBox[] {
-    return raw
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean)
-        .map((line, index) => parseYouTubePresetLine(line, index))
-        .filter((box): box is PresetBox => Boolean(box));
-}
-
-function parseYouTubePresetLine(line: string, index: number): PresetBox | null {
-    const match = line.match(
-        /\b(?:https?:\/\/)?(?:(?:[a-z0-9-]+\.)*(?:youtube\.com|youtube-nocookie\.com)|youtu\.be)\/\S+/i,
-    );
-    const candidate = (match?.[0] ?? line).replace(/[),.;]+$/, '');
-    const videoId = extractYouTubeId(candidate);
-    if (!youtubeIdPattern.test(videoId)) {
-        return null;
-    }
-
-    const name = match ? line.slice(0, match.index).trim() : '';
-    return {
-        name: name || String(index + 1),
-        type: 'YT',
-        value: videoId,
-    };
-}
-
-function extractYouTubeId(input: string): string {
-    const trimmed = input.trim();
-    try {
-        const url = new URL(trimmed.startsWith('http') ? trimmed : `https://${trimmed}`);
-        const videoParam = url.searchParams.get('v');
-        if (videoParam && youtubeIdPattern.test(videoParam)) {
-            return videoParam;
-        }
-
-        const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
-        const isYouTubeHost =
-            hostname === 'youtube.com' ||
-            hostname.endsWith('.youtube.com') ||
-            hostname === 'youtube-nocookie.com' ||
-            hostname.endsWith('.youtube-nocookie.com');
-        const pathId = url.pathname
-            .split('/')
-            .filter(Boolean)
-            .find((segment, index, segments) => {
-                if (hostname === 'youtu.be') {
-                    return index === 0 && youtubeIdPattern.test(segment);
-                }
-
-                return (
-                    isYouTubeHost &&
-                    ['embed', 'live', 'shorts', 'v'].includes(segments[index - 1] ?? '') &&
-                    youtubeIdPattern.test(segment)
-                );
-            });
-
-        if (pathId) {
-            return pathId;
-        }
-    } catch {
-        return trimmed;
-    }
-
-    return trimmed;
-}
-
 function sortPresets(presets: SavedPreset[]): SavedPreset[] {
     return presets.sort((a, b) =>
         a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }),
     );
-}
-
-async function readPresetFile(filePath: string): Promise<PresetBox[]> {
-    const raw = await fs.readFile(filePath, 'utf8');
-    return normalizePresetBoxes(JSON.parse(raw) as unknown);
 }
 
 async function readSavedPresets(): Promise<SavedPreset[]> {
