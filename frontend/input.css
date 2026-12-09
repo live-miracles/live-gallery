@@ -1022,7 +1022,8 @@ button.status-chip {
 
 @media (prefers-reduced-motion: reduce) {
     .box-enter,
-    .box-leave {
+    .box-leave,
+    .source-detected .source-type {
         animation: none;
     }
 
@@ -1182,6 +1183,78 @@ button.status-chip {
     margin: auto;
     overflow-y: auto;
     zoom: min(1, var(--box-scale));
+}
+
+/* The source types as a row of platform icons; the radio itself is hidden but focusable. */
+.source-types {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+}
+
+.source-type {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 1.625rem;
+    border-radius: 4px;
+    color: var(--color-label-2);
+    cursor: pointer;
+    transition:
+        background-color 120ms,
+        color 120ms;
+
+    & > input {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    &:hover {
+        background: var(--color-surface-3);
+        color: var(--color-label);
+    }
+
+    &:has(> input:checked) {
+        background: color-mix(in srgb, var(--color-accent) 22%, transparent);
+        color: var(--color-accent-text);
+    }
+
+    &:has(> input:focus-visible) {
+        outline: 2px solid var(--color-focus);
+        outline-offset: 1px;
+    }
+}
+
+/* The chosen platform's name, at the end of the name field: an unnamed box is called this. */
+.source-type-name {
+    position: absolute;
+    top: 50%;
+    right: 0.5rem;
+    color: var(--color-accent-text);
+    font-size: 11px;
+    pointer-events: none;
+    transform: translateY(-50%);
+}
+
+/* A pasted link's platform lights up for a moment (see showDetectedSource). */
+.source-detected .source-type:has(> input:checked) {
+    animation: source-detected 1.6s ease-out;
+}
+
+@keyframes source-detected {
+    0%,
+    40% {
+        background: var(--color-accent);
+        color: var(--color-accent-contrast);
+    }
 }
 
 /* Static glows and a quiet dot grid give empty boxes texture without animation. */

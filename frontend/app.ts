@@ -17,7 +17,7 @@ import {
     type LevelPayload,
 } from './alerts.js';
 import { boxBaseWidth, computeFitLayout } from './fit-layout.js';
-import { icon } from './icons.js';
+import { icon, type IconName } from './icons.js';
 import { createPresetController } from './presets.js';
 import {
     createSignalTracker,
@@ -437,6 +437,22 @@ const boxTypeLabels: Record<BoxType, string> = {
     LF: 'Local File',
 };
 
+const boxTypeIcons: Record<BoxType, IconName> = {
+    YT: 'youtube',
+    JW: 'jw',
+    VC: 'shield-play',
+    SS: 'screen-share',
+    CU: 'globe',
+    LF: 'file-play',
+};
+
+const boxValuePlaceholders: Partial<Record<BoxType, string>> = {
+    YT: 'Link or video ID',
+    JW: 'Link or ID',
+    VC: 'Link or live ID',
+    CU: 'Web page or .m3u8 URL',
+};
+
 function getBoxTitle(box: GalleryBox): string {
     if (!box.value.trim() && box.type !== 'SS') {
         return box.name || 'Empty';
@@ -505,7 +521,7 @@ function addSources(sources: { type: BoxType; value: string }[], preferredBoxId?
 function addSourcesFromText(text: string, preferredBoxId?: string): void {
     const sources = text
         .split(/\r?\n/)
-        .map(detectSource)
+        .map((line) => detectSource(line, settings.jwServerHost))
         .filter((source): source is NonNullable<typeof source> => source !== null);
     if (sources.length === 0) {
         showToast('That is not a link a box can play', 'error');
@@ -1044,9 +1060,7 @@ function addBoxWithForm(): void {
     const previousType = boxes[boxes.length - 1]?.type;
     const { form, root } = elements.get(addBox().id)!;
     if (previousType) {
-        const typeSelect = form.elements.namedItem('type') as HTMLSelectElement;
-        typeSelect.value = previousType;
-        typeSelect.dispatchEvent(new Event('change'));
+        changeFormType(form, previousType);
     }
     setEditing(form, true);
     root.scrollIntoView({ block: 'nearest' });
@@ -1072,18 +1086,21 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
           <span class="box-tool-divider" aria-hidden="true"></span>
           <button class="remove btn btn-danger box-tool-btn" title="Remove this box (you can undo)" aria-label="Remove this box">${icon('trash')}</button>
         </div>
-        <form class="box-form material hidden grid-cols-2 gap-1.5 rounded-lg p-2">
-          <input name="name" class="field field-sm" type="text" placeholder="Name" aria-label="Box name" />
-          <select name="type" class="field field-sm" aria-label="Source type">
-            <option value="YT">YouTube</option>
-            <option value="JW">JW Player</option>
-            <option value="VC">VdoCipher</option>
-            <option value="SS">Screen Share</option>
-            <option value="CU">Custom URL</option>
-            <option value="LF">Local File</option>
-          </select>
-          <div class="value-slot col-span-2"></div>
-          <div class="col-span-2 mt-1 flex justify-center gap-2">
+        <form class="box-form material hidden grid-cols-1 gap-1.5 rounded-lg p-2">
+          <div class="relative">
+            <input name="name" class="field field-sm w-full pr-24" type="text" placeholder="Name (optional)" aria-label="Box name" />
+            <span class="source-type-name" aria-hidden="true"></span>
+          </div>
+          <div class="source-types" role="radiogroup" aria-label="Source type">
+            ${(Object.keys(boxTypeIcons) as BoxType[])
+                .map(
+                    (type) =>
+                        `<label class="source-type" title="${boxTypeLabels[type]}"><input type="radio" name="type" value="${type}" aria-label="${boxTypeLabels[type]}" />${icon(boxTypeIcons[type], 'h-4 w-4')}</label>`,
+                )
+                .join('')}
+          </div>
+          <div class="value-slot"></div>
+          <div class="mt-1 flex justify-center gap-2">
             <button type="button" class="cancel btn btn-sm btn-gray min-w-16">Cancel</button>
             <button type="submit" class="btn btn-sm btn-primary min-w-16">Save</button>
           </div>
@@ -1221,26 +1238,8 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
         setEditing(form, false),
     );
     muteButton.addEventListener('click', () => toggleMute(box.id));
-    (form.elements.namedItem('type') as HTMLSelectElement).addEventListener('change', () => {
-        const type = (form.elements.namedItem('type') as HTMLSelectElement).value as BoxType;
-        const currentValue = String(new FormData(form).get('value') ?? '');
-        setValueField(
-            form,
-            type,
-            type === 'SS'
-                ? normalizeScreenShareFormValue('', currentValue)
-                : isScreenShareValue(currentValue)
-                  ? ''
-                  : currentValue,
-        );
-        clearBoxValueError(form);
-        if (type === 'SS' && mics.length === 0) {
-            loadMics().then(() => {
-                if ((form.elements.namedItem('type') as HTMLSelectElement).value === 'SS') {
-                    setValueField(form, type, normalizeScreenShareFormValue('', currentValue));
-                }
-            });
-        }
+    form.querySelector('.source-types')!.addEventListener('change', () => {
+        changeFormType(form, getFormType(form));
     });
 
     root.addEventListener('dragstart', (event) => {
@@ -1312,24 +1311,89 @@ function syncBoxControls(entry: BoxElements, box: GalleryBox, isEditing: boolean
     syncBoxLabel(box.id);
 
     (entry.form.elements.namedItem('name') as HTMLInputElement).value = box.name;
-    (entry.form.elements.namedItem('type') as HTMLSelectElement).value = box.type;
+    setFormType(entry.form, box.type);
     setValueField(entry.form, box.type, box.value);
 
     if (box.type === 'SS' && mics.length === 0) {
         loadMics().then(() => {
-            if ((entry.form.elements.namedItem('type') as HTMLSelectElement).value === 'SS') {
+            if (getFormType(entry.form) === 'SS') {
                 setValueField(entry.form, box.type, box.value);
             }
         });
     }
 }
 
+function getFormType(form: HTMLFormElement): BoxType {
+    return ((form.elements.namedItem('type') as RadioNodeList).value || 'YT') as BoxType;
+}
+
+function setFormType(form: HTMLFormElement, type: BoxType): void {
+    (form.elements.namedItem('type') as RadioNodeList).value = type;
+    form.querySelector('.source-type-name')!.textContent = boxTypeLabels[type];
+}
+
+// Switches the form to another source type, keeping what was typed unless it only makes
+// sense for the old type (a screen share's settings), or putting in a pasted value.
+function changeFormType(form: HTMLFormElement, type: BoxType, value?: string): void {
+    const currentValue = value ?? String(new FormData(form).get('value') ?? '');
+    setFormType(form, type);
+    setValueField(
+        form,
+        type,
+        type === 'SS'
+            ? normalizeScreenShareFormValue('', currentValue)
+            : isScreenShareValue(currentValue)
+              ? ''
+              : currentValue,
+    );
+    clearBoxValueError(form);
+    if (type === 'SS' && mics.length === 0) {
+        loadMics().then(() => {
+            if (getFormType(form) === 'SS') {
+                setValueField(form, type, normalizeScreenShareFormValue('', currentValue));
+            }
+        });
+    }
+}
+
+// A pasted link picks its platform and becomes its video ID (YouTube, VdoCipher, JW Player
+// under the server set in Settings), a file URL a Local File, any other link a Custom URL.
+// Returns false for text that is not a link, which is left to the field.
+function pasteSourceIntoForm(form: HTMLFormElement, text: string): boolean {
+    const line = text.split(/\r?\n/).find((item) => item.trim()) ?? '';
+    const source = detectSource(line, settings.jwServerHost);
+    if (!source) {
+        return false;
+    }
+
+    const type = getFormType(form);
+    // A YouTube or VdoCipher page is also a web page: a Custom URL box keeps it as typed.
+    if (type === 'CU' && source.type !== 'LF') {
+        changeFormType(form, 'CU', line.trim());
+    } else {
+        changeFormType(form, source.type, source.value);
+    }
+    showDetectedSource(form);
+    return true;
+}
+
+// After a paste, the chosen platform's icon lights up, so it is clear the paste picked it.
+function showDetectedSource(form: HTMLFormElement): void {
+    form.classList.remove('source-detected');
+    void form.offsetWidth;
+    form.classList.add('source-detected');
+    window.clearTimeout(Number(form.dataset.detectedTimer));
+    form.dataset.detectedTimer = String(
+        window.setTimeout(() => form.classList.remove('source-detected'), 1600),
+    );
+}
+
 function setValueField(form: HTMLFormElement, type: BoxType, value: string): void {
     const screenShareValue = parseScreenShareValue(value);
     form.querySelector<HTMLElement>('.value-slot')!.innerHTML =
         type === 'SS'
-            ? `<select name="value" class="field field-sm w-full">
-                <option value="${escapeAttribute(serializeScreenShareValue({ ...screenShareValue, micDeviceId: '' }))}">None</option>
+            ? `<select name="value" class="field field-sm w-full" aria-label="Microphone">
+                <option value="${escapeAttribute(serializeScreenShareValue({ ...screenShareValue, micDeviceId: '' }))}">No microphone</option>
                 ${mics
                     .map(
                         (mic) =>
@@ -1347,7 +1411,10 @@ function setValueField(form: HTMLFormElement, type: BoxType, value: string): voi
                   <input name="value" class="field field-sm min-w-0 flex-1" type="text" placeholder="Choose audio or video file" value="${escapeAttribute(value)}" readonly />
                   <button type="button" class="browse-local-file btn btn-sm btn-gray">Browse…</button>
                 </div>`
-              : `<input name="value" class="field field-sm w-full" type="text" placeholder="URL or ID" value="${escapeAttribute(value)}" />`;
+              : `<div class="flex w-full gap-1.5">
+                  <input name="value" class="field field-sm min-w-0 flex-1" type="text" placeholder="${boxValuePlaceholders[type] ?? 'URL or ID'}" aria-label="${boxValuePlaceholders[type] ?? 'URL or ID'}" value="${escapeAttribute(value)}" />
+                  <button type="button" class="paste-source btn btn-sm btn-gray gap-1" title="Paste a link from any platform: the platform is picked for you">${icon('clipboard', 'h-3 w-3')}Paste</button>
+                </div>`;
     const control = form.elements.namedItem('value');
     if (control instanceof HTMLInputElement || control instanceof HTMLSelectElement) {
         control.addEventListener('input', () => clearBoxValueError(form));
@@ -1371,16 +1438,23 @@ function setValueField(form: HTMLFormElement, type: BoxType, value: string): voi
                 });
         });
     }
-    if (type === 'YT' && control instanceof HTMLInputElement) {
+    form.querySelector<HTMLButtonElement>('.paste-source')?.addEventListener('click', () => {
+        navigator.clipboard
+            .readText()
+            .then((text) => {
+                if (!pasteSourceIntoForm(form, text) && control instanceof HTMLInputElement) {
+                    control.value = type === 'YT' ? extractYouTubeId(text) : text.trim();
+                    clearBoxValueError(form);
+                }
+            })
+            .catch(() => showToast(`Press ${pasteShortcut} in the field to paste`, 'primary'));
+    });
+    if (type !== 'LF' && control instanceof HTMLInputElement) {
         control.addEventListener('paste', (event) => {
             const pastedText = event.clipboardData?.getData('text');
-            if (!pastedText) {
-                return;
+            if (pastedText && pasteSourceIntoForm(form, pastedText)) {
+                event.preventDefault();
             }
-
-            event.preventDefault();
-            control.value = extractYouTubeId(pastedText);
-            clearBoxValueError(form);
         });
     }
 }

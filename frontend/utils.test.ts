@@ -37,7 +37,27 @@ test('detectSource classifies pasted lines', () => {
         type: 'LF',
         value: 'file:///C:/clip.mp4',
     });
+    assert.deepEqual(detectSource('https://player.vdocipher.com/live?liveId=abc123'), {
+        type: 'VC',
+        value: 'abc123',
+    });
     assert.equal(detectSource('not a link'), null);
     assert.equal(detectSource('ftp://example.com/x'), null);
     assert.equal(detectSource('   '), null);
+});
+
+test('detectSource reads JW Player links only under the server set in Settings', () => {
+    const link = 'https://jw.example.com/Player/Index/stream-42';
+    assert.deepEqual(detectSource(link, 'https://jw.example.com/Player/Index'), {
+        type: 'JW',
+        value: 'stream-42',
+    });
+    assert.deepEqual(
+        detectSource(`${link}?viewUnpublished=True`, 'https://jw.example.com/Player/Index/'),
+        {
+            type: 'JW',
+            value: 'stream-42',
+        },
+    );
+    assert.deepEqual(detectSource(link), { type: 'CU', value: link });
 });

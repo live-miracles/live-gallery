@@ -81,9 +81,13 @@ export function extractYouTubeId(input: string): string {
     return trimmed;
 }
 
-// What a pasted line is, if it can be a box: a YouTube link, an HLS stream or any other
-// web address, or a local file URL.
-export function detectSource(input: string): { type: BoxType; value: string } | null {
+// What a pasted line is, if it can be a box: a YouTube link, a VdoCipher live player link,
+// a link under the JW Player server set in Settings, an HLS stream or any other web
+// address, or a local file URL.
+export function detectSource(
+    input: string,
+    jwServerHost = '',
+): { type: BoxType; value: string } | null {
     const text = input.trim();
     if (!text) {
         return null;
@@ -106,6 +110,19 @@ export function detectSource(input: string): { type: BoxType; value: string } | 
 
     if (youtubeIdPattern.test(extractYouTubeId(text))) {
         return { type: 'YT', value: extractYouTubeId(text) };
+    }
+
+    const vdoCipherId = url.searchParams.get('liveId');
+    if (url.hostname.toLowerCase().endsWith('vdocipher.com') && vdoCipherId) {
+        return { type: 'VC', value: vdoCipherId };
+    }
+
+    if (jwServerHost.trim()) {
+        const jwPrefix = normalizeJwServerHost(jwServerHost).toLowerCase();
+        const jwValue = text.slice(jwPrefix.length).replace(/[?&]viewUnpublished=True/i, '');
+        if (text.toLowerCase().startsWith(jwPrefix) && jwValue) {
+            return { type: 'JW', value: jwValue };
+        }
     }
 
     return { type: 'CU', value: text };

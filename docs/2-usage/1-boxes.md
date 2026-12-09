@@ -12,6 +12,8 @@ The global toolbar hides by default. Move the pointer to the top edge to reveal 
 - Local audio or video files
 - Screen shares with a chosen audio input, which also covers [Zoom and other desktop apps](5-monitor-desktop-apps.md)
 
+A pasted link picks its source for you, in the wall (**Ctrl V**) or with **Paste** in a box's form: YouTube and VdoCipher links become the video ID, and a JW Player link becomes its ID when it starts with the **JW server host** set in **Settings**. Any other web link becomes a custom URL.
+
 ## Box status
 
 The dot beside each box's name is green only while its playback time is moving. Otherwise the name says why:
