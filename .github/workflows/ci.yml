@@ -12,7 +12,7 @@ jobs:
             - uses: actions/checkout@v4
             - uses: actions/setup-node@v4
               with:
-                  node-version: '22'
+                  node-version: '26'
                   cache: npm
             - run: npm ci
             - run: npm run format:check
@@ -24,7 +24,7 @@ jobs:
             - uses: actions/checkout@v4
             - uses: actions/setup-node@v4
               with:
-                  node-version: '22'
+                  node-version: '26'
                   cache: npm
             - run: npm ci
             - run: npm test
@@ -42,7 +42,7 @@ jobs:
                   path: site
             - uses: actions/setup-node@v4
               with:
-                  node-version: '22'
+                  node-version: '26'
             - run: npm ci --ignore-scripts
               working-directory: site
             # Broken relative links or anchors in README.md and docs/, and docs pages

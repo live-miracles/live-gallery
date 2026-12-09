@@ -10,7 +10,7 @@ Thanks for helping. Bug reports, ideas, documentation fixes and code are all wel
 
 ## Run it from source
 
-You need Node.js 22 or newer.
+You need Node.js 26 or newer.
 
 ```bash
 npm ci
