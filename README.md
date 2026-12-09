@@ -103,6 +103,7 @@ npm run dev           # Build and run CSS/TypeScript watchers and Electron in de
 npm test              # Build, then run the Node test suite
 npm run format        # Format the project with Biome
 npm run format:check  # Check formatting without changing files
+npm run lint          # Lint the TypeScript with oxlint
 ```
 
 ## Packaging

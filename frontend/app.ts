@@ -251,6 +251,21 @@ const presetController = createPresetController({
   showToast,
 });
 
+// A string read from saved JSON: strings and numbers as text, anything else the fallback.
+function textOf(value: unknown, fallback = ""): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  return typeof value === "number" ? String(value) : fallback;
+}
+
+// A form field's text; a file field (none exist) reads as the fallback.
+function formText(data: FormData, name: string, fallback = ""): string {
+  const value = data.get(name);
+  return typeof value === "string" ? value : fallback;
+}
+
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- callers name the element type they expect
 function mustGet<T extends HTMLElement>(id: string): T {
   const element = document.getElementById(id);
   if (!element) {
@@ -1255,10 +1270,10 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const formData = new FormData(form);
-    const nextType = String(formData.get("type") ?? "YT") as BoxType;
-    const rawValue = String(formData.get("value") ?? "");
+    const nextType = formText(formData, "type", "YT") as BoxType;
+    const rawValue = formText(formData, "value");
     clearBoxValueError(form);
-    box.name = String(formData.get("name") ?? "");
+    box.name = formText(formData, "name");
     box.type = nextType;
     box.value =
       box.type === "YT"
@@ -1297,7 +1312,7 @@ function syncBoxControls(
   setValueField(entry.form, box.type, box.value);
 
   if (box.type === "SS" && mics.length === 0) {
-    loadMics().then(() => {
+    void loadMics().then(() => {
       if (getFormType(entry.form) === "SS") {
         setValueField(entry.form, box.type, box.value);
       }
@@ -1322,7 +1337,7 @@ function changeFormType(
   type: BoxType,
   value?: string,
 ): void {
-  const currentValue = value ?? String(new FormData(form).get("value") ?? "");
+  const currentValue = value ?? formText(new FormData(form), "value");
   setFormType(form, type);
   setValueField(
     form,
@@ -1335,7 +1350,7 @@ function changeFormType(
   );
   clearBoxValueError(form);
   if (type === "SS" && mics.length === 0) {
-    loadMics().then(() => {
+    void loadMics().then(() => {
       if (getFormType(form) === "SS") {
         setValueField(
           form,
@@ -1487,12 +1502,12 @@ function clearBoxValueError(form: HTMLFormElement): void {
 
 function parseScreenShareValue(value: string): ScreenShareValue {
   try {
-    const parsed = JSON.parse(value) as Partial<ScreenShareValue>;
+    const parsed = JSON.parse(value) as Record<string, unknown>;
     return {
-      micDeviceId: String(parsed.micDeviceId ?? ""),
-      sourceId: String(parsed.sourceId ?? ""),
-      sourceName: String(parsed.sourceName ?? ""),
-      displayId: String(parsed.displayId ?? ""),
+      micDeviceId: textOf(parsed.micDeviceId),
+      sourceId: textOf(parsed.sourceId),
+      sourceName: textOf(parsed.sourceName),
+      displayId: textOf(parsed.displayId),
     };
   } catch {
     return {
@@ -1510,7 +1525,7 @@ function isScreenShareValue(value: string): boolean {
   }
 
   try {
-    const parsed = JSON.parse(value) as Partial<ScreenShareValue>;
+    const parsed = JSON.parse(value) as Record<string, unknown>;
     return (
       typeof parsed === "object" &&
       parsed !== null &&
@@ -2291,7 +2306,7 @@ document.getElementById("settings-button")!.addEventListener("click", () => {
 });
 
 settingsForm.addEventListener("submit", (event) => {
-  const submitter = (event as SubmitEvent).submitter;
+  const { submitter } = event;
   if (submitter instanceof HTMLButtonElement && submitter.value === "default") {
     saveSettingsFromDialog();
   } else {

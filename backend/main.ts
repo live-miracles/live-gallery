@@ -246,7 +246,7 @@ function createWindow(): void {
     win.setFullScreen(true);
   }
 
-  win.loadFile(path.join(rootDir, "frontend", "index.html"));
+  void win.loadFile(path.join(rootDir, "frontend", "index.html"));
   // Zoom shortcuts resize the video boxes (handled in the page). The window's own zoom
   // is the Interface size setting, which the page applies on startup via
   // gallery:set-ui-zoom.
@@ -533,6 +533,14 @@ function getPresetsPath(): string {
   return path.join(app.getPath("userData"), presetsFileName);
 }
 
+// A string read from saved JSON: strings and numbers as text, anything else the fallback.
+function textOf(value: unknown, fallback = ""): string {
+  if (typeof value === "string") {
+    return value;
+  }
+  return typeof value === "number" ? String(value) : fallback;
+}
+
 function normalizePresetName(name: string): string {
   return name.trim().replace(/[\\/:*?"<>|]/g, "-");
 }
@@ -543,11 +551,11 @@ function normalizePresetBoxes(value: unknown): PresetBox[] {
   }
 
   return value.map((box) => {
-    const item = box as Partial<PresetBox>;
+    const item = box as Record<string, unknown>;
     return {
-      name: String(item.name ?? ""),
-      type: String(item.type ?? "YT"),
-      value: String(item.value ?? ""),
+      name: textOf(item.name),
+      type: textOf(item.type, "YT"),
+      value: textOf(item.value),
     };
   });
 }
@@ -571,9 +579,9 @@ async function readSavedPresets(): Promise<SavedPreset[]> {
     return sortPresets(
       value
         .map((preset) => {
-          const item = preset as Partial<SavedPreset>;
+          const item = preset as Record<string, unknown>;
           return {
-            name: String(item.name ?? ""),
+            name: textOf(item.name),
             boxes: normalizePresetBoxes(item.boxes),
           };
         })
@@ -654,7 +662,7 @@ function configureAppSession(): void {
   );
 }
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
   configureAppSession();
   createApplicationMenu();
   createWindow();

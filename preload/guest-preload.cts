@@ -108,7 +108,6 @@ let levelsEnabled = true;
 let monoOutput = false;
 let autoLive = true;
 let connectedElement: HTMLMediaElement | null = null;
-let connectedStream: MediaStream | null = null;
 let selectedMicStream: MediaStream | null = null;
 let emitLevelsStarted = false;
 let mediaSamplingStarted = false;
@@ -690,8 +689,6 @@ function connectMedia(media: HTMLMediaElement): void {
 
   keepMediaAudibleForMeter(media);
   connectedElement = media;
-  connectedStream =
-    media.srcObject instanceof MediaStream ? media.srcObject : null;
   audioTools ??= createTools();
   if (audioTools) {
     try {
@@ -955,7 +952,9 @@ function installWebAudioTap(
   };
 
   const taps = new Map<BaseAudioContext, Tap>();
+  // oxlint-disable-next-line typescript/unbound-method -- called with Reflect.apply on the right node
   const nativeConnect = AudioNode.prototype.connect;
+  // oxlint-disable-next-line typescript/unbound-method -- called with Reflect.apply on the right node
   const nativeDisconnect = AudioNode.prototype.disconnect;
   const nativeSetInterval = window.setInterval.bind(window);
   const size = options.fftSize;
@@ -963,7 +962,7 @@ function installWebAudioTap(
   const readRight = new Float32Array(size);
   const sumLeft = new Float32Array(size);
   const sumRight = new Float32Array(size);
-  let muted = true;
+  let tapMuted = true;
   let mono = options.mono;
   let reporting = false;
   let lastPhase: PhaseMetrics | null = null;
@@ -981,7 +980,7 @@ function installWebAudioTap(
   const applyOutput = (tap: Tap): void => {
     tap.out.channelCountMode = mono ? "explicit" : "max";
     tap.out.channelCount = mono ? 1 : 2;
-    tap.out.gain.value = muted ? 0 : 1;
+    tap.out.gain.value = tapMuted ? 0 : 1;
   };
 
   const report = (): void => {
@@ -1094,7 +1093,7 @@ function installWebAudioTap(
   window.addEventListener(options.controlEvent, (event) => {
     const detail = (event as CustomEvent<{ muted?: boolean; mono?: boolean }>)
       .detail;
-    muted = detail?.muted !== false;
+    tapMuted = detail?.muted !== false;
     mono = detail?.mono === true;
     taps.forEach(applyOutput);
   });

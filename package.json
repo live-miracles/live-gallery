@@ -12,7 +12,8 @@
     "format": "biome format --write .",
     "format:check": "biome format .",
     "test": "npm run build && node --test \"dist/**/*.test.js\" \"frontend/dist/**/*.test.js\"",
-    "prepare": "husky"
+    "prepare": "husky",
+    "lint": "oxlint"
   },
   "repository": {
     "type": "git",
@@ -102,6 +103,8 @@
     "electronmon": "^2.0.4",
     "husky": "^9.1.7",
     "lint-staged": "^15.5.2",
+    "oxlint": "1.90.0",
+    "oxlint-tsgolint": "7.0.2005",
     "tailwindcss": "^4.2.1",
     "typescript": "^5.9.3"
   },
@@ -113,5 +116,12 @@
     "electron@41.0.2": true,
     "electron-winstaller@5.4.0": true,
     "@parcel/watcher": false
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": "^11.20.0",
+      "onFail": "error"
+    }
   }
 }

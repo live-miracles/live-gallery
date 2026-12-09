@@ -258,8 +258,8 @@ export function getPlayerUrl(
 
   if (box.type === "JW") {
     const url = `${normalizeJwServerHost(settings.jwServerHost)}${box.value}`;
-    const separator = url.includes("?") ? "&" : "?";
-    return `${url}${separator}viewUnpublished=True`;
+    const joiner = url.includes("?") ? "&" : "?";
+    return `${url}${joiner}viewUnpublished=True`;
   }
 
   if (box.type === "VC") {

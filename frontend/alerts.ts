@@ -402,7 +402,9 @@ export function createAlertController({
     gain.connect(context.destination);
     oscillator.start();
     oscillator.stop(context.currentTime + 0.25);
-    window.setTimeout(() => context.close().catch(() => {}), 500);
+    window.setTimeout(() => {
+      void context.close().catch(() => {});
+    }, 500);
   }
 
   function hasBeepableAlert(candidateAlerts: AlertRecord[]): boolean {

@@ -303,8 +303,8 @@ export function createPresetController({
 
     window.liveGallery
       .savePreset(name, boxesToPreset())
-      .then((presets) => {
-        renderSavedPresets(presets);
+      .then((savedPresets) => {
+        renderSavedPresets(savedPresets);
         setCurrentName(name);
         showToast("Preset saved");
       })

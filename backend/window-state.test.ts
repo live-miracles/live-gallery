@@ -67,7 +67,7 @@ test("follows a monitor that was moved to the other side", () => {
   const match = findSavedDisplay(toSavedDisplay(saved), displays);
   assert.equal(match, displays[1]);
   assert.deepEqual(
-    placeWindow(stateOn(saved), match!),
+    placeWindow(stateOn(saved), match),
     rect(-1820, 50, 1400, 900),
   );
 });

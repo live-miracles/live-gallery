@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "eslint",
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "promise",
+    "node"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "ignorePatterns": ["**/dist/**", "release/**", "node_modules/**"],
+  "rules": {
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+
+    // Off: style, not bugs.
+    "promise/always-return": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "eslint/no-underscore-dangle": "off",
+    // Off: IPC messages, saved JSON and DOM events arrive untyped and are
+    // narrowed by assertion on purpose; the readers check the values.
+    "typescript/no-unsafe-type-assertion": "off",
+    // Off: tsconfig targets ES2020, which has no toSorted(); every sort here
+    // is on a fresh array.
+    "unicorn/no-array-sort": "off"
+  },
+  "overrides": [
+    {
+      // node:test's test() returns a promise the runner awaits itself.
+      "files": ["**/*.test.ts"],
+      "rules": {
+        "typescript/no-floating-promises": "off"
+      }
+    },
+    {
+      // The guest preload runs sandboxed in every box: it can load only
+      // electron and type-only imports, never the app's own runtime code.
+      "files": ["preload/guest-preload.cts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["./**", "../**"],
+                "allowTypeImports": true,
+                "message": "The guest preload is sandboxed: import shared code as types only."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

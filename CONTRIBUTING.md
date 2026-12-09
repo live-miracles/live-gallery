@@ -23,10 +23,11 @@ npm run dev
 
 ```bash
 npm run format   # Biome
+npm run lint     # oxlint
 npm test         # builds, then runs the Node test suite
 ```
 
-CI runs `npm run format:check` and `npm test` on every push and pull request. A pre-commit hook (installed by `npm install`) formats your staged files with Biome; stage each file in full (`git add <file>`), since it refuses files that also have unstaged edits.
+CI runs `npm run format:check`, `npm run lint` and `npm test` (on Ubuntu and Windows) on every push and pull request. A pre-commit hook (installed by `npm install`) formats your staged files with Biome and lints staged TypeScript with oxlint; stage each file in full (`git add <file>`), since it refuses files that also have unstaged edits.
 
 A good pull request:
 
