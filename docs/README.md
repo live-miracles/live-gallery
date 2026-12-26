@@ -21,5 +21,4 @@ Live Gallery is a desktop app for monitoring many live streams in one window.
 
 ## For contributors
 
-- [Issue tracker](agents/issue-tracker.md): how agents file and read GitHub issues
-- [Domain docs](agents/domain.md): where agents find `CONTEXT.md` and ADRs
+- [Issue tracker](agents/issue-tracker.md): GitHub Issues conventions and triage labels
