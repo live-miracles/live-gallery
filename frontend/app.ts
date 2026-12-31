@@ -18,7 +18,7 @@ import {
   type GuestRequest,
 } from "./box-session.js";
 import { boxBaseWidth, computeFitLayout } from "./fit-layout.js";
-import { icon, type IconName } from "./icons.js";
+import { fillIcons, icon, type IconName } from "./icons.js";
 import { createPresetController } from "./presets.js";
 import {
   alertKinds,
@@ -40,10 +40,18 @@ import {
   type BoxSignal,
   type StatusGroup,
 } from "./wall.js";
+import {
+  type Peak,
+  meterFloorDb,
+  meterPosition,
+  meterRanges,
+  nextPeak,
+} from "./meter.js";
 
 const DOCS_URL = "https://live-miracles.github.io/projects/live-gallery/docs/";
+const TOOLBAR_LINGER_MS = 2000;
 
-document.getElementById("add-box")!.innerHTML = icon("plus");
+fillIcons(document);
 
 type ScreenShareValue = {
   micDeviceId: string;
@@ -89,12 +97,14 @@ type MeterState = {
   canvas: HTMLCanvasElement;
   latest: { left: number; right: number };
   shown: { left: number; right: number };
+  peak: { left: Peak; right: Peak };
   dirty: boolean;
 };
 const meterStates = new Map<string, MeterState>();
 let meterFrame = 0;
 let lastMeterFrameAt = 0;
-const meterFloorDb = -91;
+// Left and right are two bars at the edges of the 10px strip, with a gap between them.
+const meterBarWidth = 4;
 // Meters jump up instantly and fall back at this rate, like a broadcast peak meter.
 const meterReleaseDbPerSecond = 20;
 // One shared redraw loop for all boxes, capped at ~30 fps.
@@ -161,6 +171,11 @@ const alertsAckAllButton = mustGet<HTMLButtonElement>("alerts-ack-all");
 let alertsListTimer = 0;
 const settingsDialog = mustGet<HTMLDialogElement>("settings-dialog");
 const settingsForm = mustGet<HTMLFormElement>("settings-form");
+const settingsTabs = Array.from(
+  settingsDialog.querySelectorAll<HTMLButtonElement>(
+    ".settings-tab[data-panel]",
+  ),
+);
 const jwServerHostInput = mustGet<HTMLInputElement>("jw-server-host");
 const uiZoomInput = mustGet<HTMLSelectElement>("ui-zoom");
 
@@ -597,7 +612,7 @@ function syncWallEmpty(): void {
 
 function initWallEmpty(): void {
   mustGet<HTMLElement>("wall-empty-hint").textContent =
-    `YouTube, HLS or any web page. ${pasteShortcut} works anywhere.`;
+    `Paste a YouTube, HLS or web link with ${pasteShortcut}, or drop a file anywhere.`;
   mustGet<HTMLButtonElement>("wall-empty-paste").addEventListener(
     "click",
     () => {
@@ -962,7 +977,7 @@ function readStoredJson(key: string): unknown {
 function syncAlertSoundControl(): void {
   const audible = settings.alertSound && settings.alertVolume > 0;
   const volume = settings.alertSound ? settings.alertVolume : 0;
-  alertSoundButton.innerHTML = icon(audible ? "bell" : "bell-off");
+  alertSoundButton.innerHTML = icon(audible ? "bell" : "bell-off", "h-4 w-4");
   alertSoundButton.classList.toggle("btn-muted", audible);
   alertSoundButton.classList.toggle("is-alert", !audible);
   const label = audible
@@ -1019,6 +1034,7 @@ function syncAudioOutputButton(): void {
   const mode = settings.monoOutput ? "mono" : "stereo";
   audioOutputButton.innerHTML = icon(
     settings.monoOutput ? "speaker-mono" : "speaker-stereo",
+    "h-4 w-4",
   );
   audioOutputButton.classList.toggle("is-on", settings.monoOutput);
   const label = `Audio output: ${mode} (click for ${settings.monoOutput ? "stereo" : "mono"})`;
@@ -1083,7 +1099,7 @@ function addBoxWithForm(): void {
 function renderBox(box: GalleryBox, index: number, isEditing = false): void {
   const root = document.createElement("article");
   root.className =
-    "bg-surface relative m-1 h-fit w-[calc(279px*var(--box-scale))] max-w-[calc(100%-0.5rem)] border-hairline overflow-hidden rounded-lg border";
+    "bg-surface relative m-1 h-fit w-[calc(279px*var(--box-scale))] max-w-[calc(100%-0.5rem)] border-hairline overflow-hidden rounded-md border";
   root.classList.add("box-enter");
   root.setAttribute("role", "group");
   root.innerHTML = `
@@ -1129,9 +1145,9 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
           <div class="player-frame relative mr-2.5 aspect-video overflow-hidden">
             <webview class="player absolute bg-black top-0 left-0 h-[160%] w-[160%] origin-top-left scale-[0.625]" style="color-scheme: light" allowpopups></webview>
           </div>
-          <canvas class="meter pointer-events-none absolute top-0 right-0 h-full w-2.5 bg-black/30" width="10" height="180"></canvas>
+          <canvas class="meter pointer-events-none absolute top-0 right-0 h-full w-2.5 bg-black" width="10" height="180"></canvas>
           <div class="alert-overlay pointer-events-none absolute inset-x-0 top-0 z-20 hidden"></div>
-          <div class="empty-state pointer-events-none absolute inset-0" aria-hidden="true"></div>
+          <div class="empty-state pointer-events-none absolute inset-0" aria-hidden="true"><span>No source</span></div>
         </div>`;
 
   const webview = root.querySelector<Electron.WebviewTag>("webview")!;
@@ -1210,6 +1226,7 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
     .querySelector<HTMLButtonElement>(".edit")!
     .addEventListener("click", () => {
       setEditing(form, true);
+      form.querySelector<HTMLInputElement>('[name="name"]')!.focus();
     });
   root
     .querySelector<HTMLButtonElement>(".reload")!
@@ -2049,6 +2066,10 @@ function updateMeter(
     canvas,
     latest: { left: meterFloorDb, right: meterFloorDb },
     shown: { left: meterFloorDb, right: meterFloorDb },
+    peak: {
+      left: { db: meterFloorDb, heldUntil: 0 },
+      right: { db: meterFloorDb, heldUntil: 0 },
+    },
     dirty: true,
   };
   state.canvas = canvas;
@@ -2072,7 +2093,8 @@ function stepMeters(now: number): void {
   }
 
   lastMeterFrameAt = now;
-  const fall = (Math.min(elapsed, 250) / 1000) * meterReleaseDbPerSecond;
+  const stepMs = Math.min(elapsed, 250);
+  const fall = (stepMs / 1000) * meterReleaseDbPerSecond;
   let falling = false;
 
   meterStates.forEach((state, boxId) => {
@@ -2082,11 +2104,23 @@ function stepMeters(now: number): void {
       state.shown = { left, right };
       state.dirty = true;
     }
+    const peak = {
+      left: nextPeak(state.peak.left, left, now, stepMs),
+      right: nextPeak(state.peak.right, right, now, stepMs),
+    };
+    if (
+      peak.left.db !== state.peak.left.db ||
+      peak.right.db !== state.peak.right.db
+    ) {
+      state.dirty = true;
+    }
+    state.peak = peak;
     if (state.dirty) {
       drawMeter(state, boxId);
       state.dirty = false;
     }
-    falling ||= left > state.latest.left || right > state.latest.right;
+    falling ||=
+      peak.left.db > state.latest.left || peak.right.db > state.latest.right;
   });
 
   meterFrame = falling ? requestAnimationFrame(stepMeters) : 0;
@@ -2099,8 +2133,13 @@ function drawMeter(state: MeterState, boxId: string): void {
   }
 
   context.clearRect(0, 0, state.canvas.width, state.canvas.height);
-  drawChannel(context, 0, state.shown.left);
-  drawChannel(context, state.canvas.width / 2, state.shown.right);
+  drawChannel(context, 0, state.shown.left, state.peak.left.db);
+  drawChannel(
+    context,
+    state.canvas.width - meterBarWidth,
+    state.shown.right,
+    state.peak.right.db,
+  );
   drawClipHoldTiles(context, boxId);
 }
 
@@ -2129,7 +2168,7 @@ function drawClipHoldTiles(
   }
 
   const now = performance.now();
-  const width = context.canvas.width / 2;
+  const width = meterBarWidth;
   const height = Math.max(2, Math.round(context.canvas.height * 0.03));
 
   context.fillStyle = "#ff0000";
@@ -2137,7 +2176,7 @@ function drawClipHoldTiles(
     context.fillRect(0, 0, width, height);
   }
   if (hold.right > now) {
-    context.fillRect(width, 0, width, height);
+    context.fillRect(context.canvas.width - width, 0, width, height);
   }
 }
 
@@ -2145,20 +2184,15 @@ function drawChannel(
   context: CanvasRenderingContext2D,
   x: number,
   db: number,
+  peakDb: number,
 ): void {
-  const ranges = [
-    { min: -91, max: -90, fraction: 0.07, color: "#008000" },
-    { min: -90, max: -36, fraction: 0.28, color: "#008000" },
-    { min: -36, max: -18, fraction: 0.25, color: "#00c000" },
-    { min: -18, max: -6, fraction: 0.25, color: "#00ff00" },
-    { min: -6, max: -1, fraction: 0.12, color: "#ffff00" },
-    { min: -1, max: 0, fraction: 0.03, color: "#ff0000" },
-  ];
-  const width = context.canvas.width / 2;
+  const width = meterBarWidth;
   const height = context.canvas.height;
+  context.fillStyle = "#1c1d20";
+  context.fillRect(x, 0, width, height);
   let accumulatedHeight = 0;
 
-  ranges.forEach((range) => {
+  meterRanges.forEach((range) => {
     if (db >= range.min) {
       const rangeHeight = range.fraction * height;
       const filledFraction = Math.min(db, range.max) - range.min;
@@ -2173,8 +2207,19 @@ function drawChannel(
         filledHeight,
       );
       accumulatedHeight += rangeHeight;
+      // A dark line where the colour changes, so each range reads as its own block.
+      if (db >= range.max && range.max >= -36 && range.max < 0) {
+        context.fillStyle = "#000000";
+        context.fillRect(x, Math.round(height - accumulatedHeight), width, 1);
+      }
     }
   });
+
+  if (peakDb > db) {
+    const peak = meterPosition(peakDb);
+    context.fillStyle = peak.color;
+    context.fillRect(x, Math.round(height * (1 - peak.height)), width, 1);
+  }
 }
 
 function restartRotation(): void {
@@ -2265,8 +2310,23 @@ clipboardToastAction.addEventListener("click", () => {
 
 document.getElementById("add-box")!.addEventListener("click", addBoxWithForm);
 
+// With a monitor above, the pointer easily overshoots the toolbar and leaves the window, so
+// the toolbar waits for it to come back. Moving down onto the wall hides it at once.
+const appHeaderReveal = mustGet<HTMLElement>("app-header-reveal");
+let toolbarLingerTimer = 0;
+appHeaderReveal.addEventListener("mouseleave", (event) => {
+  if (event.clientY >= 0) {
+    return;
+  }
+  appHeaderReveal.classList.add("is-lingering");
+  window.clearTimeout(toolbarLingerTimer);
+  toolbarLingerTimer = window.setTimeout(
+    () => appHeaderReveal.classList.remove("is-lingering"),
+    TOOLBAR_LINGER_MS,
+  );
+});
+
 document.getElementById("docs-button")!.addEventListener("click", () => {
-  presetMenu.open = false;
   // The main process opens every window.open URL in the default browser.
   window.open(DOCS_URL, "_blank", "noopener");
 });
@@ -2298,6 +2358,33 @@ alertsDialog.addEventListener("toggle", () => {
 });
 alertsAckAllButton.addEventListener("click", () =>
   alertController.acknowledgeAll(),
+);
+
+function showSettingsPanel(panelId: string): void {
+  settingsDialog
+    .querySelectorAll<HTMLElement>(".settings-panel")
+    .forEach((panel) => {
+      panel.hidden = panel.id !== panelId;
+    });
+  settingsTabs.forEach((tab) => {
+    tab.setAttribute("aria-pressed", String(tab.dataset.panel === panelId));
+  });
+}
+
+settingsTabs.forEach((tab) => {
+  tab.addEventListener("click", () => showSettingsPanel(tab.dataset.panel!));
+});
+// The browser cannot point at an invalid field on a hidden panel, so Save would seem to do
+// nothing; show the field's panel first.
+settingsForm.addEventListener(
+  "invalid",
+  (event) => {
+    const panel = (event.target as HTMLElement).closest(".settings-panel");
+    if (panel) {
+      showSettingsPanel(panel.id);
+    }
+  },
+  true,
 );
 
 document.getElementById("settings-button")!.addEventListener("click", () => {

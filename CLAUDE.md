@@ -11,7 +11,7 @@ It only watches streams, so it is not critical infrastructure (unlike Bunryu): a
 - `backend/` is the main process, `frontend/app.ts` the gallery page, `frontend/box-session.ts` one box's player.
 - `preload/preload.cts` exposes `window.liveGallery` to the app page. `preload/guest-preload.cts` runs inside every box's webview (audio metering, playback samples, YouTube commands); it is sandboxed, so it imports no shared runtime code. `shared/guest-protocol.d.ts` types the messages between them; the guest's config is sent as a command on every page load, never in the player URL.
 - `frontend/audio-health.ts` and `video-health.ts` decide the alerts and own their thresholds; `wall.ts` has the wall's rules, `settings.ts` the settings and the table of alert switches.
-- `frontend/input.css` holds the design tokens: a Linear-style dark UI with one indigo accent for actions and tally-style status colours (green live, amber not playing, red alert, cyan listening).
+- `frontend/input.css` holds the design tokens: a flat, neutral dark UI with one indigo accent for actions and tally-style status colours (green live, amber not playing, red alert, cyan listening).
 
 ## Before committing
 

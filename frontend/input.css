@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
-/* Linear-style dark UI: a near-black canvas, a ladder of surfaces separated by hairlines
-   instead of shadows, and one indigo accent for actions. Empty boxes use subtle gradients
-   and a dot pattern. The gallery itself stays black so video reads true.
+/* A quiet, neutral dark UI: a near-black canvas, a short ladder of grey surfaces, hairlines
+   for structure and one indigo accent for actions. Controls are flat until you point at them
+   and nothing decorates the wall, so the video and its status are the only colour on it.
 
    Box status colours work like tally lights and mean one thing each: green live, amber not
    playing, red alert or failure, cyan the box you are hearing. Keyboard focus is neutral
@@ -12,7 +12,7 @@
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
 
   --color-accent: #5e6ad2;
-  --color-accent-hover: #828fff;
+  --color-accent-hover: #6e7ae0;
   --color-accent-text: #a3abf5;
   --color-danger: #f0563d; /* shu, vermilion */
   /* Fills behind white text: 5.1:1, where the brighter danger is only 3.4:1. */
@@ -21,22 +21,21 @@
   --color-focus: rgb(247 248 248 / 0.7);
   --color-success: #3fbf7f;
   --color-warning: #e0a82e;
-  --color-canvas: #010102;
-  --color-surface: #0f1011;
-  --color-surface-2: #141516;
-  --color-surface-3: #18191a;
+  --color-canvas: #08090a;
+  --color-surface: #101113;
+  --color-surface-2: #16171a;
+  --color-surface-3: #1b1c20;
   --color-label: #f7f8f8;
-  --color-label-2: #8a8f98;
-  --color-label-3: #62666d;
-  --color-hairline: #23252a;
-  --color-hairline-strong: #34343a;
+  --color-label-2: #9b9fa8;
+  --color-label-3: #6c7079;
+  --color-hairline: #212227;
+  --color-hairline-strong: #303239;
   --color-accent-contrast: #fff;
   --color-switch: var(--color-accent);
   --radius-control: 6px;
   --radius-panel: 8px;
   --radius-dialog: 12px;
-  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.45);
-  --wave-opacity: 1;
+  --shadow-float: 0 0 0 1px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
 }
 
 /* Inter ships with the app (fonts/OFL.txt) so the UI looks the same on every system and
@@ -66,8 +65,6 @@
 
 :root {
   --box-scale: 1;
-  /* Seigaiha, the overlapping-wave pattern of Hokusai's sea. */
-  --seigaiha: url("../images/seigaiha.svg");
   color-scheme: dark;
 }
 
@@ -76,24 +73,6 @@ body {
   font-size: 13px;
   font-feature-settings: "cv11", "ss03";
   letter-spacing: -0.006em;
-}
-
-/* The waves rise from the bottom of the window, behind the boxes. */
-body::before {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  background-image: var(--seigaiha);
-  background-size: 64px 32px;
-  content: "";
-  opacity: var(--wave-opacity);
-  mask-image: linear-gradient(
-    to top,
-    #000,
-    rgb(0 0 0 / 0.35) 45%,
-    transparent 85%
-  );
-  pointer-events: none;
 }
 
 /* No z-index here: it would make main a stacking context and keep an expanded box below
@@ -124,7 +103,7 @@ main {
 }
 
 @layer components {
-  /* Buttons: borderless by default, like macOS toolbar items. */
+  /* Buttons: flat by default; the surface shows on hover. */
   .btn {
     display: inline-flex;
     flex-shrink: 0;
@@ -194,16 +173,16 @@ main {
 
   /* Secondary: a surface with a hairline border. */
   .btn-gray {
-    border: 1px solid var(--color-hairline);
-    background: var(--color-surface);
+    border: 1px solid var(--color-hairline-strong);
+    background: var(--color-surface-2);
 
     &:hover {
-      border-color: var(--color-hairline-strong);
-      background: var(--color-surface-2);
+      border-color: var(--color-label-3);
+      background: var(--color-surface-3);
     }
 
     &:active {
-      background: var(--color-surface-3);
+      background: var(--color-surface-2);
     }
   }
 
@@ -268,16 +247,15 @@ main {
         outline-offset: -2px;
       }
     }
-
-    & > .btn + .btn {
-      border-left: 1px solid rgb(255 255 255 / 0.06);
-    }
   }
 
   .chevron {
-    width: 0.625rem;
-    height: 0.625rem;
     opacity: 0.6;
+
+    & svg {
+      width: 0.75rem;
+      height: 0.75rem;
+    }
   }
 
   /* Text fields and pop-up buttons. */
@@ -285,9 +263,9 @@ main {
     height: 1.75rem;
     min-width: 0;
     padding: 0 0.625rem;
-    border: 1px solid var(--color-hairline);
+    border: 1px solid var(--color-hairline-strong);
     border-radius: var(--radius-control);
-    background: var(--color-surface);
+    background: var(--color-canvas);
     color: var(--color-label);
     font-size: 13px;
     outline: none;
@@ -300,9 +278,9 @@ main {
     }
 
     &:focus {
-      border-color: var(--color-hairline-strong);
-      box-shadow: 0 0 0 2px
-        color-mix(in srgb, var(--color-accent) 55%, transparent);
+      border-color: var(--color-accent);
+      box-shadow: 0 0 0 3px
+        color-mix(in srgb, var(--color-accent) 25%, transparent);
     }
 
     &[aria-invalid="true"] {
@@ -345,8 +323,8 @@ main {
   .switch {
     position: relative;
     flex-shrink: 0;
-    width: 2.375rem;
-    height: 1.375rem;
+    width: 2rem;
+    height: 1.125rem;
     border-radius: 999px;
     appearance: none;
     background: var(--color-hairline-strong);
@@ -356,8 +334,8 @@ main {
       position: absolute;
       top: 2px;
       left: 2px;
-      width: calc(1.375rem - 4px);
-      height: calc(1.375rem - 4px);
+      width: calc(1.125rem - 4px);
+      height: calc(1.125rem - 4px);
       border-radius: 999px;
       background: #fff;
       box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
@@ -370,7 +348,7 @@ main {
     }
 
     &:checked::before {
-      translate: 1rem 0;
+      translate: 0.875rem 0;
     }
 
     &:focus-visible {
@@ -380,21 +358,44 @@ main {
   }
 
   .switch-sm {
-    width: 1.875rem;
-    height: 1.125rem;
+    width: 1.5rem;
+    height: 0.875rem;
 
     &::before {
-      width: calc(1.125rem - 4px);
-      height: calc(1.125rem - 4px);
+      width: calc(0.875rem - 4px);
+      height: calc(0.875rem - 4px);
     }
 
     &:checked::before {
-      translate: 0.75rem 0;
+      translate: 0.625rem 0;
     }
   }
 
   .slider {
-    accent-color: var(--color-accent);
+    height: 1rem;
+    appearance: none;
+    background: transparent;
+
+    &::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 999px;
+      background: var(--color-hairline-strong);
+    }
+
+    &::-webkit-slider-thumb {
+      width: 12px;
+      height: 12px;
+      margin-top: -4px;
+      border-radius: 50%;
+      appearance: none;
+      background: #fff;
+    }
+
+    &:focus-visible {
+      border-radius: 4px;
+      outline: 2px solid var(--color-focus);
+      outline-offset: 2px;
+    }
   }
 
   .progress {
@@ -434,12 +435,17 @@ main {
     align-items: center;
     gap: 0.5rem;
     width: 100%;
-    height: 1.625rem;
-    padding: 0 0.625rem;
+    height: 1.875rem;
+    padding: 0 0.5rem;
     border-radius: 5px;
     font-size: 13px;
     text-align: left;
     white-space: nowrap;
+
+    & > svg {
+      flex-shrink: 0;
+      color: var(--color-label-2);
+    }
 
     &:hover,
     &:focus-visible {
@@ -450,15 +456,15 @@ main {
 
   .menu-separator {
     height: 1px;
-    margin: 0.25rem 0.375rem;
+    margin: 0.25rem -0.25rem;
     background: var(--color-hairline-strong);
   }
 
   .menu-heading {
-    padding: 0.25rem 0.625rem 0.125rem;
-    color: var(--color-label-3);
+    padding: 0.375rem 0.5rem 0.25rem;
+    color: var(--color-label-2);
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
   }
 
   /* Sheets. */
@@ -522,7 +528,7 @@ main {
     }
   }
 
-  /* Inset grouped list, like the Settings app. */
+  /* Rows in one bordered group. */
   .list-group {
     overflow: hidden;
     border: 1px solid var(--color-hairline);
@@ -534,31 +540,98 @@ main {
     }
   }
 
-  .group-title {
-    padding: 0 0.25rem 0.5rem;
-    color: var(--color-label-2);
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-  }
-
   .group-row {
     display: flex;
     align-items: center;
     gap: 1rem;
-    min-height: 2.75rem;
-    padding: 0.5rem 0.875rem;
+    min-height: 3.25rem;
+    padding: 0.625rem 0.875rem;
+  }
+
+  .group-row > select {
+    flex-shrink: 0;
   }
 
   .row-title {
     font-size: 13px;
+    font-weight: 500;
   }
 
   .row-detail {
-    margin-top: 1px;
+    margin-top: 2px;
     color: var(--color-label-2);
-    font-size: 11.5px;
-    line-height: 1.35;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  /* Settings: sections on the left, the chosen section's rows on the right. The fixed
+     height keeps the dialog still when the section changes. */
+  .settings-layout {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    height: 31rem;
+    min-height: 0;
+  }
+
+  .settings-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 0.75rem;
+    border-right: 1px solid var(--color-hairline);
+  }
+
+  .settings-tab {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2rem;
+    padding: 0 0.625rem;
+    border-radius: var(--radius-control);
+    color: var(--color-label-2);
+    font-weight: 500;
+    text-align: left;
+
+    &:hover {
+      color: var(--color-label);
+    }
+
+    &[aria-pressed="true"] {
+      background: rgb(255 255 255 / 0.07);
+      color: var(--color-label);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+    }
+  }
+
+  .settings-panels {
+    padding: 1.25rem;
+    overflow: auto;
+  }
+
+  .settings-panel > .list-group {
+    margin-top: 1rem;
+  }
+
+  .settings-panel-title {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .settings-panel-hint {
+    margin-top: 2px;
+    color: var(--color-label-2);
+  }
+
+  .panel-empty {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    padding: 2.5rem 1rem;
+    color: var(--color-label-2);
   }
 
   .pill {
@@ -566,16 +639,16 @@ main {
     align-items: center;
     height: 1.25rem;
     padding: 0 0.5rem;
-    border-radius: 999px;
-    background: var(--color-surface-2);
-    color: #d0d6e0;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.07);
+    color: var(--color-label-2);
     font-size: 11px;
     font-weight: 500;
   }
 
   .pill-danger {
-    background: rgb(240 86 61 / 0.18);
-    color: var(--color-danger);
+    background: rgb(240 86 61 / 0.16);
+    color: #ff8a75;
   }
 
   .count-badge {
@@ -597,10 +670,10 @@ main {
 }
 
 /* The header is a toolbar that fades in when the pointer or keyboard focus is in the box.
-   It floats as a pill in the middle of the picture, clear of the player's own controls
-   along the top and bottom, so it takes no space. A box being edited has its form in the
-   middle, so there the toolbar runs along the top instead. Below 100% it
-   shrinks with the box so every button still fits; above 100% it stays at normal size. */
+   It floats in the middle of the picture, clear of the player's own controls
+   along the top and bottom, so it takes no space. A box being edited shows its form there
+   instead. Below 100% it shrinks with the box so every button still fits; above 100% it
+   stays at normal size. */
 .box-header {
   position: absolute;
   inset: 0;
@@ -613,10 +686,9 @@ main {
   margin: auto;
   padding: 0 5px;
   border: 1px solid rgb(255 255 255 / 0.12);
-  border-radius: 999px;
-  background: rgb(12 13 18 / 0.82);
+  border-radius: 8px;
+  background: rgb(16 17 19 / 0.92);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.45);
-  backdrop-filter: blur(8px);
   opacity: 0;
   transform: scale(0.94);
   pointer-events: none;
@@ -627,36 +699,21 @@ main {
 }
 
 /* An empty box has nothing to hear, reload, copy or expand, so its toolbar keeps only drag,
-   edit and remove. Edit takes over the auto margin that mute holds in the edit bar. */
-[data-signal="empty"]:not(.box-expanded) > .box-header {
-  & > :is(.mute, .solo, .reload, .copy-url, .expand) {
-    display: none;
-  }
-
-  & > .edit {
-    margin-left: auto;
-  }
+   edit and remove. */
+[data-signal="empty"]:not(.box-expanded)
+  > .box-header
+  > :is(.mute, .solo, .reload, .copy-url, .expand) {
+  display: none;
 }
 
 article:not(.box-expanded):has(> .box-form:not(.hidden)) > .box-header {
-  bottom: auto;
-  width: auto;
-  max-width: none;
-  height: 28px;
-  margin: 0;
-  padding: 0 4px;
-  border: 0;
-  border-radius: 0;
-  background: rgb(1 1 2 / 0.78);
-  box-shadow: none;
-  backdrop-filter: none;
+  display: none;
 }
 
 /* Keyboard focus keeps the controls up; a mouse click leaves focus on the button, which must
-   not pin them open once the pointer has gone. The edit form keeps its own bar open. */
+   not pin them open once the pointer has gone. */
 article:hover .box-header,
 article:has(> .box-header :focus-visible) .box-header,
-article:has(> .box-form:not(.hidden)) .box-header,
 .box-dragging .box-header {
   opacity: 1;
   transform: none;
@@ -677,9 +734,9 @@ article:has(> .box-form:not(.hidden)) .box-header,
   align-items: center;
   gap: 6px;
   max-width: calc(100% - 3rem);
-  padding: 3px 8px;
-  border-radius: var(--radius-control);
-  background: rgb(1 1 2 / 0.66);
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgb(8 9 10 / 0.78);
   color: var(--color-label);
   font-size: 12px;
   line-height: 1.3;
@@ -753,10 +810,6 @@ article:has(> .box-form:not(.hidden)) .box-chip {
   color: #ff9a85;
 }
 
-.box-alert .box-state {
-  color: rgb(255 255 255 / 0.85);
-}
-
 /* The speaker marks the box you are hearing, next to its name. */
 .box-listen {
   display: none;
@@ -768,22 +821,23 @@ article:has(> .box-form:not(.hidden)) .box-chip {
   display: inline-flex;
 }
 
-.box-alert .box-listen {
-  color: #fff;
-}
-
-/* An alerting box's problems, on one line across the top of the picture. */
+/* An alerting box's problems, on one line at the top left of the picture. */
 .alert-banner {
-  transition: opacity 120ms ease;
+  width: fit-content;
+  max-width: calc(100% - 26px);
+  margin: 8px;
+  padding: 3px 8px;
   overflow: hidden;
-  padding: 4px 10px;
+  border-radius: 5px;
   background: var(--color-danger-strong);
   color: #fff;
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
-  zoom: min(1, var(--box-scale));
+  transition: opacity 120ms ease;
+  zoom: max(0.75, min(1, var(--box-scale)));
 }
 
 /* The player draws controls along its top while the pointer is over it, so the banner
@@ -838,7 +892,7 @@ article:hover:not(.box-expanded) .alert-banner {
 
 /* Thin separator between groups of toolbar controls. */
 .toolbar-divider {
-  @apply bg-hairline mx-1.5 h-4 w-px shrink-0;
+  @apply bg-hairline-strong mx-1.5 h-4 w-px shrink-0 max-[760px]:hidden;
 }
 
 .box-tool-btn {
@@ -870,7 +924,8 @@ article:hover:not(.box-expanded) .alert-banner {
   display: none;
 }
 
-/* A small top-edge target stays above webviews, including expanded boxes. */
+/* The top-edge target stays above webviews, including expanded boxes. It is tall enough to
+   hit when another monitor sits above and the pointer does not stop at the edge. */
 :root {
   --app-header-height: 0px;
 }
@@ -878,14 +933,21 @@ article:hover:not(.box-expanded) .alert-banner {
 .app-header-reveal {
   position: fixed;
   inset: 0 0 auto;
-  height: 12px;
+  height: 28px;
   z-index: 200;
+}
+
+/* An expanded box has buttons along the top, and a small box's form reaches it: keep off them. */
+body:has(.box-expanded, .box-form:not(.hidden)) .app-header-reveal {
+  height: 12px;
 }
 
 /* Slides down on reveal and back up on hide. Visibility waits for the slide-out to finish. */
 .app-header {
   position: absolute;
   inset: 0 0 auto;
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
   transform: translateY(-100%);
   visibility: hidden;
   pointer-events: none;
@@ -897,6 +959,7 @@ article:hover:not(.box-expanded) .alert-banner {
 /* With no boxes there is nothing for it to cover, so it stays shown. */
 .is-wall-empty .app-header,
 .app-header-reveal:hover > .app-header,
+.app-header-reveal.is-lingering > .app-header,
 .app-header-reveal:has(:focus-visible) > .app-header,
 .app-header-reveal:has([popover]:popover-open, details[open]) > .app-header {
   transform: translateY(0);
@@ -907,90 +970,40 @@ article:hover:not(.box-expanded) .alert-banner {
     visibility 0s;
 }
 
-/* Give toolbar controls a visible surface even before hovering. Keep tally colours
-   for active toggles and alerts, and the filled accent for the Add action. */
-.app-header .btn {
-  border: 1px solid var(--color-hairline-strong);
-}
-
-.app-header .btn:not(.btn-primary, .is-on, .is-alert) {
-  background: var(--color-surface-2);
-}
-
-.app-header .btn:not(.btn-primary, .is-on, .is-alert):hover {
-  border-color: var(--color-label-3);
-  background: var(--color-hairline-strong);
-  color: var(--color-label);
-}
-
-.app-header .btn.btn-danger:not(.btn-primary, .is-on, .is-alert):hover {
-  border-color: var(--color-danger);
-  background: rgb(240 86 61 / 0.16);
-  color: var(--color-danger);
-}
-
-.app-header .btn.is-on:hover {
-  border-color: var(--color-accent-hover);
-  background: color-mix(in srgb, var(--color-accent) 32%, var(--color-surface));
-}
-
-/* A segmented control wears the toolbar button surface once, around all its segments. */
-.app-header .segmented {
-  border: 1px solid var(--color-hairline-strong);
-  background: var(--color-surface-2);
-  transition: border-color 120ms ease;
-
-  &:has(> .btn:not(:disabled):hover) {
-    border-color: var(--color-label-3);
-  }
-}
-
-.app-header .segmented > .btn {
-  border: 0;
-  background: transparent;
-}
-
-.app-header .segmented > .btn + .btn {
-  border-left: 1px solid var(--color-hairline-strong);
-}
-
 #rotate-toggle[aria-pressed="true"] .switch {
   background: var(--color-switch);
 }
 
 #rotate-toggle[aria-pressed="true"] .switch::before {
-  translate: 0.75rem 0;
+  translate: 0.625rem 0;
 }
 
 .app-header:has(#preset-menu[open]) {
   z-index: 200;
 }
 
-/* Wall status chips in the header. */
+/* Wall status in the header: plain counts; the ones that jump to a box react to the pointer. */
 .status-chip {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
   height: 1.5rem;
-  padding: 0 0.625rem;
-  border: 1px solid var(--color-hairline);
+  padding: 0 0.5rem;
   border-radius: var(--radius-control);
-  background: var(--color-surface);
   color: var(--color-label);
   font-size: 12px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 button.status-chip {
   cursor: pointer;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease;
+  transition: background-color 120ms ease;
 
   &:hover {
-    background: var(--color-surface-3);
+    background: rgb(255 255 255 / 0.07);
   }
 
   &:focus-visible {
@@ -1010,24 +1023,17 @@ button.status-chip {
   background: var(--color-success);
 }
 
-.status-warn {
-  border-color: color-mix(
-    in srgb,
-    var(--color-warning) 45%,
-    var(--color-hairline)
-  );
-}
-
 .status-warn .status-dot {
   background: var(--color-warning);
 }
 
 .status-danger {
-  border-color: color-mix(
-    in srgb,
-    var(--color-danger) 50%,
-    var(--color-hairline)
-  );
+  background: rgb(240 86 61 / 0.16);
+  color: #ff8a75;
+}
+
+button.status-danger:hover {
+  background: rgb(240 86 61 / 0.26);
 }
 
 .status-danger .status-dot {
@@ -1123,14 +1129,6 @@ button.status-chip {
   box-shadow: 0 0 0 1px var(--color-danger);
 }
 
-.box-alert .box-chip {
-  background: var(--color-danger-strong);
-}
-
-.box-alert .box-number {
-  color: rgb(255 255 255 / 0.8);
-}
-
 .box-expanded {
   --expanded-header-height: 36px;
   position: fixed !important;
@@ -1172,8 +1170,8 @@ button.status-chip {
   border-bottom: 1px solid var(--color-hairline);
   border-radius: 0;
   box-shadow: none;
-  backdrop-filter: none;
   opacity: 1;
+  transform: none;
   pointer-events: auto;
 }
 
@@ -1322,81 +1320,97 @@ button.status-chip {
   }
 }
 
-/* Static glows and a quiet dot grid give empty boxes texture without animation. */
-.empty-state::before {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle, rgb(166 174 211 / 0.1) 1px, transparent 1px) 0 0 /
-    24px 24px,
-    radial-gradient(ellipse at 12% 12%, rgb(94 106 210 / 0.18), transparent 60%),
-    radial-gradient(ellipse at 90% 85%, rgb(48 114 133 / 0.14), transparent 55%),
-    #080a10;
-  content: "";
+/* A box with no source: a plain surface that says so. */
+.empty-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface);
+  color: var(--color-label-3);
+  font-size: 12px;
+
+  &.hidden {
+    display: none;
+  }
 }
 
-/* The card with the quick ways to start is only for the empty wall. */
+/* Pointing at the box brings up its toolbar, and editing it the form, in the same place. */
+article:hover .empty-state > *,
+article:has(> .box-form:not(.hidden)) .empty-state > * {
+  visibility: hidden;
+}
+
+/* The quick ways to start, on the empty wall. */
 .empty-card {
-  max-width: 100%;
-  padding: 12px 14px;
-  border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-panel);
-  background: rgb(1 1 2 / 0.74);
+  width: 30rem;
+  max-width: calc(100vw - 2rem);
 }
 
 .empty-title {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .empty-hint {
-  margin-top: 2px;
+  margin-top: 6px;
   color: var(--color-label-2);
-  font-size: 11.5px;
 }
 
 .empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 24px;
 }
 
-.wall-empty .empty-card {
-  padding: 20px 24px;
-}
-
-.wall-empty .empty-title {
-  font-size: 16px;
-}
-
-.wall-empty .empty-hint {
-  margin-top: 4px;
+.empty-action {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  height: 5.5rem;
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
   font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+
+  & > svg {
+    color: var(--color-label-2);
+  }
+
+  &:hover {
+    border-color: var(--color-hairline-strong);
+    background: var(--color-surface-2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
 }
 
-.wall-empty .empty-actions {
-  margin-top: 14px;
-}
-
-/* The Alerts panel docks at the right under the toolbar and leaves the wall usable. */
+/* The Alerts panel docks at the right, clear of the 44px toolbar and of an expanded box's
+   own header, and leaves the wall usable. */
 .alerts-sheet {
   position: fixed;
   inset: auto;
-  top: calc(var(--app-header-height, 40px) + 8px);
+  top: 52px;
   right: 8px;
   z-index: 100;
   width: min(36rem, calc(100vw - 1rem));
-  max-height: calc(100dvh - var(--app-header-height, 40px) - 16px);
+  max-height: calc(100dvh - 60px);
   margin: 0;
   box-shadow: var(--shadow-float);
 }
 
-/* Below an expanded box's own header, so its controls stay reachable. */
-body:has(.box-expanded) .alerts-sheet {
-  top: calc(var(--app-header-height, 40px) + 36px + 8px);
-  max-height: calc(100dvh - var(--app-header-height, 40px) - 36px - 16px);
+/* As a flex item the form shrinks to the panel's max-height, so a long list scrolls. */
+.alerts-sheet[open] {
+  display: flex;
 }
 
 .alerts-sheet .dialog-body {
@@ -1408,7 +1422,7 @@ body:has(.box-expanded) .alerts-sheet {
   grid-template-columns: 6.5rem minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0.625rem;
-  padding: 0.5rem 0.625rem;
+  padding: 0.625rem 0.75rem;
 }
 
 .alert-row > .pill {

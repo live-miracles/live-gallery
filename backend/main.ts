@@ -221,7 +221,7 @@ function createWindow(): void {
     minHeight: 640,
     title: `Live Gallery ${app.getVersion()}`,
     icon: path.join(rootDir, "frontend", "logo-256.ico"),
-    backgroundColor: "#101418",
+    backgroundColor: "#08090a",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,

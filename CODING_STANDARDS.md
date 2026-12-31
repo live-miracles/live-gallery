@@ -18,7 +18,7 @@ What a review checks a change against. Where a review tool brings its own heuris
 
 ## Docs
 
-Published on the org site (`live-miracles.github.io`, `/projects/live-gallery/docs/`), which renders `README.md` and `docs/` from this repo; the app's Docs button opens that page. To preview, run `LOCAL_PROJECTS=live-gallery=../live-gallery npm run dev` in the sibling `live-miracles.github.io` checkout.
+Published on the org site (`live-miracles.github.io`, `/projects/live-gallery/docs/`), which renders `README.md` and `docs/` from this repo; the app's Documentation button (in Settings) opens that page. To preview, run `LOCAL_PROJECTS=live-gallery=../live-gallery npm run dev` in the sibling `live-miracles.github.io` checkout.
 
 - They answer two questions for users: what can this app do, and how do I do the non-obvious things. No button-by-button tours.
 - Do highlight what a new user wouldn't guess: importing a wall from YouTube links, rotating audio over a box range, the phase-mismatch alert, monitoring Zoom through a virtual audio cable.

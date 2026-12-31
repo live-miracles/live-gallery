@@ -69,11 +69,11 @@ The installers are not code-signed yet, so Windows SmartScreen or macOS Gatekeep
 ## Quick start
 
 1. Copy a stream link and press **Ctrl V** anywhere in the window (Cmd V on macOS). It fills the first empty box, or adds one; paste several links, one per line, to add several boxes at once.
-2. For an ID or address you type, use **+** in the toolbar, which adds a box with its form open.
+2. For an ID or address you type, use **Add box** in the toolbar, which adds a box with its form open.
 3. Use the headphones button on a box to solo it, or enable **Rotate audio** to cycle through boxes.
 4. Open **Settings** to choose which alerts are on. The Alerts button shows active alerts and the latest 100 alerts saved locally.
 
-The full guides are in the [documentation](docs/README.md), also reachable from the **Docs** button in the app.
+The full guides are in the [documentation](docs/README.md), also reachable from **Settings → Documentation** in the app.
 
 ## Get help and give feedback
 

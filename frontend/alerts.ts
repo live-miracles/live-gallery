@@ -1,4 +1,5 @@
 import { isAlertEnabled, type GallerySettings } from "./settings.js";
+import { icon } from "./icons.js";
 import type { GalleryBox } from "./utils.js";
 
 export type AlertKind =
@@ -190,8 +191,8 @@ export function createAlertController({
     alertsList.replaceChildren();
     if (visibleAlerts.length === 0) {
       const empty = document.createElement("div");
-      empty.className = "text-label-2 px-4 py-6 text-center";
-      empty.textContent = "No saved alerts";
+      empty.className = "panel-empty";
+      empty.innerHTML = `${icon("circle-check", "h-5 w-5")}<span>No alerts yet</span>`;
       alertsList.appendChild(empty);
       return;
     }

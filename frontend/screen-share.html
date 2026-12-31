@@ -21,25 +21,9 @@
       font: inherit;
     }
 
-    /* Match the static gradient and dot pattern of empty gallery boxes. */
-    body:not(.active)::before {
-      position: absolute;
-      inset: 0;
-      background:
-        radial-gradient(circle, rgb(166 174 211 / 0.1) 1px, transparent 1px) 0 0
-        / 24px 24px,
-        radial-gradient(
-          ellipse at 12% 12%,
-          rgb(94 106 210 / 0.18),
-          transparent 60%
-        ),
-        radial-gradient(
-          ellipse at 90% 85%,
-          rgb(48 114 133 / 0.14),
-          transparent 55%
-        ),
-        #080a10;
-      content: "";
+    /* Match the plain surface of an empty gallery box. */
+    body:not(.active) {
+      background: #101113;
     }
 
     /* The box's hover toolbar floats in the middle of the picture and its name chip sits at
@@ -63,15 +47,15 @@
     .start span {
       max-width: calc(100% - 40px);
       padding: 6px 19px;
-      border-radius: 999px;
-      background: rgb(0 0 0 / 0.6);
-      color: rgb(240 236 226 / 0.6);
+      border: 1px solid #303239;
+      border-radius: 10px;
+      background: #16171a;
+      color: #f7f8f8;
       font-size: 19px;
-      backdrop-filter: blur(4px);
     }
 
     .start:hover span {
-      color: #f2efe8;
+      background: #1b1c20;
     }
 
     video {

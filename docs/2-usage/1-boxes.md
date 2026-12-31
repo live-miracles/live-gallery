@@ -2,7 +2,7 @@
 
 A box is one source with its own player, audio meter and alerts. Drag a box by its grip to reorder it.
 
-The global toolbar stays shown while the gallery has no boxes. Once you add one, it hides. Move the pointer to the top edge to reveal it, or press **Tab** to reach it with the keyboard. The Preset and YouTube menus open on hover as well as click. Hover over Rotate while it is enabled to see its settings. The toolbar stays visible while a menu is open. Revealing it overlays the gallery without resizing boxes.
+The global toolbar stays shown while the gallery has no boxes. Once you add one, it hides. Move the pointer to the top edge to reveal it, or press **Tab** to reach it with the keyboard. If the pointer runs past the top edge, onto a monitor above, the toolbar stays for 2 seconds so you can come back to it. The Preset and YouTube menus open on hover as well as click. Hover over Rotate while it is enabled to see its settings. The toolbar stays visible while a menu is open. Revealing it overlays the gallery without resizing boxes.
 
 ## Sources
 
@@ -23,12 +23,13 @@ The dot beside each box's name is green only while its playback time is moving. 
 - **No video**: no player appeared within 20 s.
 - **Load failed**: the page itself could not load.
 
-A red box has an active [alert](../3-reference/1-alerts.md). The box you are hearing has a cyan outline and a speaker beside its name.
+A box with a red border has an active [alert](../3-reference/1-alerts.md), named at the top left of its picture. The box you are hearing has a cyan outline and a speaker beside its name.
 
 The toolbar counts the wall by these states. Click a count other than **live** to jump to the next box it counts.
 
 ## Worth knowing
 
+- The meter colour shows the level: dark green below -36 dB, green from -36 to -18, bright green from -18 to -6, yellow from -6 to -1, and red above -1. A dark line separates the ranges. A thin line marks the latest peak on each side: it holds for 3 s, then sinks back to the current level.
 - A box meters all the sound its page makes, mixed into one meter: every `<video>` and `<audio>` element that is playing, and anything the page plays through Web Audio. Muted elements are ignored, and so is sound inside embedded frames.
 - The copy button copies the box's URL.
 - Expand fills the window; press **Esc** to go back.
@@ -38,6 +39,6 @@ The toolbar counts the wall by these states. Click a count other than **live** t
 
 - **Fit** (the grid button next to the box size, on by default) sizes the boxes to fill the window. It never makes them smaller than 100%: when more boxes than that fit, it fills the width and the wall scrolls.
 - **Box size** (`-` and `+` in the toolbar, or the [shortcuts](../3-reference/2-shortcuts.md)) goes from 50% to 1000%. Choosing a size turns Fit off.
-- **Interface size** in **Settings → Accessibility** scales the whole window, from 75% to 200%.
+- **Interface size** in **Settings → General** scales the whole window, from 75% to 200%.
 
 The app reopens on the same display, position and full-screen state. In full screen the toolbar shows a close button (×) at its right end, so you can quit without leaving full screen.
