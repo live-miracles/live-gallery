@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /* A quiet, neutral dark UI: a near-black canvas, a short ladder of grey surfaces, hairlines
-   for structure and one indigo accent for actions. Controls are flat until you point at them
+   for structure and a near-white accent for actions. Controls are flat until you point at them
    and nothing decorates the wall, so the video and its status are the only colour on it.
 
    Box status colours work like tally lights and mean one thing each: green live, amber not
@@ -11,9 +11,9 @@
   --font-sans: "Inter", system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
 
-  --color-accent: #5e6ad2;
-  --color-accent-hover: #6e7ae0;
-  --color-accent-text: #a3abf5;
+  --color-accent: #e6e7ea;
+  --color-accent-hover: #fff;
+  --color-accent-text: #f7f8f8;
   --color-danger: #f0563d; /* shu, vermilion */
   /* Fills behind white text: 5.1:1, where the brighter danger is only 3.4:1. */
   --color-danger-strong: #c93a24;
@@ -30,12 +30,27 @@
   --color-label-3: #6c7079;
   --color-hairline: #212227;
   --color-hairline-strong: #303239;
-  --color-accent-contrast: #fff;
+  --color-accent-contrast: #101113;
   --color-switch: var(--color-accent);
   --radius-control: 6px;
   --radius-panel: 8px;
   --radius-dialog: 12px;
   --shadow-float: 0 0 0 1px rgb(0 0 0 / 0.4), 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+/* The other accents offered in Settings; neutral is the default above. */
+:root[data-accent="indigo"] {
+  --color-accent: #5e6ad2;
+  --color-accent-hover: #6e7ae0;
+  --color-accent-text: #a3abf5;
+  --color-accent-contrast: #fff;
+}
+
+:root[data-accent="wisteria"] {
+  --color-accent: #7259cf;
+  --color-accent-hover: #8069da;
+  --color-accent-text: #bcadf7;
+  --color-accent-contrast: #fff;
 }
 
 /* Inter ships with the app (fonts/OFL.txt) so the UI looks the same on every system and
@@ -82,7 +97,7 @@ main {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
 
 /* Fit mode leaves room for this width (scrollbarWidth in app.ts). */
@@ -348,6 +363,7 @@ main {
     }
 
     &:checked::before {
+      background: var(--color-accent-contrast);
       translate: 0.875rem 0;
     }
 
@@ -975,6 +991,7 @@ body:has(.box-expanded, .box-form:not(.hidden)) .app-header-reveal {
 }
 
 #rotate-toggle[aria-pressed="true"] .switch::before {
+  background: var(--color-accent-contrast);
   translate: 0.625rem 0;
 }
 
@@ -1301,7 +1318,7 @@ button.status-danger:hover {
   position: absolute;
   top: 50%;
   right: 0.5rem;
-  color: var(--color-accent-text);
+  color: var(--color-label-2);
   font-size: 11px;
   pointer-events: none;
   transform: translateY(-50%);

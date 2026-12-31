@@ -21,6 +21,7 @@ import { boxBaseWidth, computeFitLayout } from "./fit-layout.js";
 import { fillIcons, icon, type IconName } from "./icons.js";
 import { createPresetController } from "./presets.js";
 import {
+  type AccentTheme,
   alertKinds,
   alertSettingKeys,
   clampAlertVolume,
@@ -28,6 +29,7 @@ import {
   defaultSettings,
   maxBoxZoomPercent,
   minBoxZoomPercent,
+  readAccentTheme,
   readSettings,
 } from "./settings.js";
 import {
@@ -176,6 +178,7 @@ const settingsTabs = Array.from(
 );
 const jwServerHostInput = mustGet<HTMLInputElement>("jw-server-host");
 const uiZoomInput = mustGet<HTMLSelectElement>("ui-zoom");
+const accentThemeInput = mustGet<HTMLSelectElement>("accent-theme");
 
 const settings = defaultSettings();
 
@@ -426,6 +429,11 @@ function applyUiZoom(): void {
     .catch((error: unknown) => {
       console.error("Could not set interface size:", error);
     });
+}
+
+// The colours are in input.css, keyed by this attribute.
+function showAccentTheme(theme: AccentTheme): void {
+  document.documentElement.dataset.accent = theme;
 }
 
 // Choosing a size by hand leaves fit mode, starting from the size fit had chosen.
@@ -899,6 +907,7 @@ function syncSettingsFromControls(): void {
   settings.autoLive = autoLiveInput.checked;
   settings.jwServerHost = jwServerHostInput.value.trim();
   settings.uiZoom = Number(uiZoomInput.value) || 100;
+  settings.accentTheme = readAccentTheme(accentThemeInput.value);
   alertInputs.forEach(({ key, input }) => {
     settings[key] = input.checked;
   });
@@ -910,6 +919,8 @@ function syncControlsFromSettings(): void {
   autoLiveInput.checked = settings.autoLive;
   jwServerHostInput.value = settings.jwServerHost;
   uiZoomInput.value = String(settings.uiZoom);
+  accentThemeInput.value = settings.accentTheme;
+  showAccentTheme(settings.accentTheme);
   syncAlertSoundControl();
   syncAudioOutputButton();
   alertInputs.forEach(({ key, input }) => {
@@ -2369,12 +2380,17 @@ document.getElementById("settings-button")!.addEventListener("click", () => {
   settingsDialog.showModal();
 });
 
+// Picking an accent previews it. Closing without saving (Cancel, × or Esc) puts every
+// control back, so an abandoned choice is not saved by the next toolbar change.
+accentThemeInput.addEventListener("change", () =>
+  showAccentTheme(readAccentTheme(accentThemeInput.value)),
+);
+settingsDialog.addEventListener("close", syncControlsFromSettings);
+
 settingsForm.addEventListener("submit", (event) => {
   const { submitter } = event;
   if (submitter instanceof HTMLButtonElement && submitter.value === "default") {
     saveSettingsFromDialog();
-  } else {
-    syncControlsFromSettings();
   }
 });
 

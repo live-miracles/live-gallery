@@ -34,6 +34,15 @@ test("a UI zoom the menu does not offer falls back to 100%", () => {
   assert.equal(readSettings({ uiZoom: 125 }).uiZoom, 125);
 });
 
+test("the accent is neutral unless a colour the menu offers was saved", () => {
+  assert.equal(readSettings(null).accentTheme, "neutral");
+  assert.equal(
+    readSettings({ accentTheme: "wisteria" }).accentTheme,
+    "wisteria",
+  );
+  assert.equal(readSettings({ accentTheme: "beige" }).accentTheme, "neutral");
+});
+
 test("saved values of the wrong type fall back to their defaults", () => {
   const settings = readSettings({
     alertSound: "yes",

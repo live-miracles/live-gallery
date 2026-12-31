@@ -18,12 +18,16 @@ type AlertSettingKey = (typeof alertSettingKeys)[AlertKind];
 
 export const alertKinds = Object.keys(alertSettingKeys) as AlertKind[];
 
+const accentThemes = ["neutral", "indigo", "wisteria"] as const;
+export type AccentTheme = (typeof accentThemes)[number];
+
 export type GallerySettings = {
   audioLevels: boolean;
   monoOutput: boolean;
   boxZoom: number;
   fitLayout: boolean;
   uiZoom: number;
+  accentTheme: AccentTheme;
   muteRotation: boolean;
   rotationBoxes: string;
   rotationTime: number;
@@ -45,6 +49,7 @@ export function defaultSettings(): GallerySettings {
     boxZoom: 100,
     fitLayout: true,
     uiZoom: 100,
+    accentTheme: "neutral",
     muteRotation: false,
     rotationBoxes: "",
     rotationTime: 5,
@@ -95,7 +100,12 @@ export function readSettings(stored: unknown): GallerySettings {
   if (isFiniteNumber(stored.uiZoom) && uiZoomOptions.includes(stored.uiZoom)) {
     settings.uiZoom = stored.uiZoom;
   }
+  settings.accentTheme = readAccentTheme(stored.accentTheme);
   return settings;
+}
+
+export function readAccentTheme(value: unknown): AccentTheme {
+  return accentThemes.find((theme) => theme === value) ?? "neutral";
 }
 
 export function isAlertEnabled(
