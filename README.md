@@ -26,7 +26,7 @@ _Recorded in Live Gallery with a YouTube live stream and local demo clips. Audio
 
 ## Features
 
-- **Many sources, one window.** Add YouTube (including privacy-enhanced `youtube-nocookie`), JW Player, VdoCipher, HLS (`.m3u8`) and other embeddable pages as custom URLs, local files, and screen shares with a chosen audio input, which also covers Zoom and any other desktop app. Drag boxes to reorder them.
+- **Many sources, one window.** Add YouTube (including privacy-enhanced `youtube-nocookie`), JW Player, VdoCipher, HLS (`.m3u8`) and other embeddable pages as custom URLs, local files, and screen shares with a chosen audio input, which also covers Zoom and any other desktop app. Drag boxes to reorder them, or make one the main box with the rest around it.
 - **Audio meters on every box.** Separate left and right levels, so you can see a one-sided or silent feed at a glance.
 - **Listen and rotate.** Hear one stream at a time with a click, or several with Ctrl+click, or turn on rotation to move the audio across boxes you pick (for example `1 3 5-8`) every few seconds.
 - **Alerts that catch real problems.** Every alert is switchable, has a documented threshold, and saves the latest 100 alerts locally:

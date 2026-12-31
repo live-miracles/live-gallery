@@ -17,8 +17,9 @@ import {
   type BoxSession,
   type GuestRequest,
 } from "./box-session.js";
-import { boxBaseWidth, computeFitLayout } from "./fit-layout.js";
+import { boxBaseWidth, boxMargin, computeFitLayout } from "./fit-layout.js";
 import { fillIcons, icon, type IconName } from "./icons.js";
+import { computeMainBoxLayout } from "./main-box-layout.js";
 import { createPresetController } from "./presets.js";
 import {
   type AccentTheme,
@@ -73,6 +74,7 @@ type BoxElements = {
   webview: Electron.WebviewTag;
   canvas: HTMLCanvasElement;
   listenButton: HTMLButtonElement;
+  mainButton: HTMLButtonElement;
   alertOverlay: HTMLElement;
   session: BoxSession;
 };
@@ -391,27 +393,62 @@ function showBox(boxId: string): void {
 // The ::-webkit-scrollbar width in input.css.
 const scrollbarWidth = 10;
 
-function applyBoxZoom(): void {
+// Sizes and places every box: the even wall, or the main box with the others around it.
+// Only styles change, since moving a player in the page would reload its stream.
+function layOutWall(): void {
+  const mainBox = boxes.length > 1 ? boxes.find((box) => box.main) : undefined;
   let scale = settings.boxZoom / 100;
-  if (settings.fitLayout) {
-    // The toolbar overlays the wall; main has 6px padding above and below.
-    const availableHeight = window.innerHeight - 12;
-    // Leave room for the scrollbar even while it is hidden, so it appearing never
-    // narrows the row enough to wrap a box.
-    const shownScrollbar =
-      window.innerWidth - document.documentElement.clientWidth;
-    const availableWidth =
-      gallery.clientWidth - Math.max(0, scrollbarWidth - shownScrollbar);
-    if (availableWidth > 0 && availableHeight > 0) {
+  // The toolbar overlays the wall; main has 6px padding above and below.
+  const availableHeight = window.innerHeight - 12;
+  // Leave room for the scrollbar even while it is hidden, so it appearing never
+  // narrows the row enough to wrap a box.
+  const shownScrollbar =
+    window.innerWidth - document.documentElement.clientWidth;
+  const availableWidth =
+    gallery.clientWidth - Math.max(0, scrollbarWidth - shownScrollbar);
+  let mainScale = scale;
+  if (availableWidth > 0 && availableHeight > 0) {
+    if (mainBox) {
+      const layout = computeMainBoxLayout(
+        boxes.length - 1,
+        availableWidth,
+        availableHeight,
+        settings.fitLayout ? undefined : scale * boxBaseWidth,
+      );
+      scale = layout.boxWidth / boxBaseWidth;
+      mainScale = layout.mainBoxWidth / boxBaseWidth;
+      const { style } = gallery;
+      style.setProperty("--columns", String(layout.columns));
+      style.setProperty("--column-width", `${layout.boxWidth + boxMargin}px`);
+      style.setProperty("--row-height", `${layout.rowHeight}px`);
+      style.setProperty("--main-span", String(layout.mainSpan));
+    } else if (settings.fitLayout) {
       const { boxWidth } = computeFitLayout(
         boxes.length,
         availableWidth,
         availableHeight,
       );
       scale = boxWidth / boxBaseWidth;
+    }
+    if (settings.fitLayout) {
       settings.boxZoom = clampBoxZoom(scale * 100);
     }
   }
+  gallery.classList.toggle("has-main-box", Boolean(mainBox));
+  boxes.forEach((box) => {
+    const entry = elements.get(box.id);
+    if (!entry) {
+      return;
+    }
+    const isMain = box === mainBox;
+    entry.root.classList.toggle("box-main", isMain);
+    if (isMain) {
+      entry.root.style.setProperty("--box-scale", String(mainScale));
+    } else {
+      entry.root.style.removeProperty("--box-scale");
+    }
+    syncMainButton(entry.mainButton, isMain);
+  });
   fitToggleButton.classList.toggle("is-on", settings.fitLayout);
   fitToggleButton.classList.toggle("btn-muted", !settings.fitLayout);
   document.documentElement.style.setProperty("--box-scale", String(scale));
@@ -425,7 +462,7 @@ function applyBoxZoom(): void {
 function applyUiZoom(): void {
   window.liveGallery
     .setUiZoom(settings.uiZoom)
-    .then(() => applyBoxZoom())
+    .then(() => layOutWall())
     .catch((error: unknown) => {
       console.error("Could not set interface size:", error);
     });
@@ -446,7 +483,7 @@ function setBoxZoom(percent: number): void {
   }
 
   settings.boxZoom = nextZoom;
-  applyBoxZoom();
+  layOutWall();
   saveState();
 }
 
@@ -496,6 +533,9 @@ function syncBoxLabel(boxId: string): void {
   const parts = [`Box ${boxes.indexOf(box) + 1}: ${getBoxTitle(box)}`];
   if (signal && signal !== "playing") {
     parts.push(boxSignalLabels[signal]);
+  }
+  if (box.main) {
+    parts.push("main box");
   }
   if (!box.muted) {
     parts.push("listening");
@@ -678,19 +718,19 @@ function initZoomControls(): void {
   zoomStatusButton.addEventListener("click", () => setBoxZoom(100));
   fitToggleButton.addEventListener("click", () => {
     settings.fitLayout = !settings.fitLayout;
-    applyBoxZoom();
+    layOutWall();
     saveState();
   });
 
   let fitFrame = 0;
   const refit = (): void => {
-    if (!settings.fitLayout || fitFrame) {
+    if (fitFrame) {
       return;
     }
 
     fitFrame = requestAnimationFrame(() => {
       fitFrame = 0;
-      applyBoxZoom();
+      layOutWall();
     });
   };
   window.addEventListener("resize", refit);
@@ -700,14 +740,14 @@ function initZoomControls(): void {
   new MutationObserver(() => {
     updateStatusBar();
     syncWallEmpty();
-    if (!settings.fitLayout || boxesChanged) {
+    if (boxesChanged) {
       return;
     }
 
     boxesChanged = true;
     queueMicrotask(() => {
       boxesChanged = false;
-      applyBoxZoom();
+      layOutWall();
     });
   }).observe(gallery, { childList: true });
 }
@@ -1122,6 +1162,7 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
           <button class="reload btn box-tool-btn" title="Reload this box" aria-label="Reload this box">${icon("refresh")}</button>
           <button class="copy-url btn box-tool-btn" title="Copy this box's URL" aria-label="Copy this box's URL">${icon("copy")}</button>
           <button class="edit btn box-tool-btn" title="Edit this box" aria-label="Edit this box">${icon("pencil")}</button>
+          <button class="make-main btn box-tool-btn"></button>
           <button class="expand btn box-tool-btn" title="Expand this box" aria-label="Expand this box">${icon("maximize")}</button>
           <span class="box-tool-divider" aria-hidden="true"></span>
           <button class="remove btn btn-danger box-tool-btn" title="Remove this box (you can undo)" aria-label="Remove this box">${icon("trash")}</button>
@@ -1213,6 +1254,7 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
     webview,
     canvas,
     listenButton: root.querySelector<HTMLButtonElement>(".listen")!,
+    mainButton: root.querySelector<HTMLButtonElement>(".make-main")!,
     alertOverlay: root.querySelector<HTMLElement>(".alert-overlay")!,
     session,
   };
@@ -1227,6 +1269,7 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
   number.textContent = String(index + 1);
   syncBoxControls(entry, box, isEditing);
 
+  entry.mainButton.addEventListener("click", () => toggleMainBox(box));
   expandButton.addEventListener("click", () => {
     toggleExpanded(root);
     syncExpandButtonTitle(expandButton, root);
@@ -1826,6 +1869,27 @@ function syncListenButtons(): void {
   });
 }
 
+// Makes this the main box, in place of any other, or the main box an even one again.
+function toggleMainBox(box: GalleryBox): void {
+  const makeMain = !box.main;
+  boxes.forEach((item) => {
+    item.main = item === box && makeMain;
+    syncBoxLabel(item.id);
+  });
+  layOutWall();
+  saveState();
+  elements.get(box.id)?.root.scrollIntoView({ block: "nearest" });
+}
+
+function syncMainButton(button: HTMLButtonElement, isMain: boolean): void {
+  const label = isMain
+    ? "Back to equal box sizes"
+    : "Make this the main box, with the others around it";
+  button.innerHTML = icon(isMain ? "layout-grid" : "layout-main");
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
+
 // Expanded, the button says where it goes, since it is the way back to the wall.
 function syncExpandButtonTitle(
   button: HTMLButtonElement,
@@ -1998,6 +2062,8 @@ function fadeOutAndRemove(root: HTMLElement): void {
 
 function restoreBox(box: GalleryBox, index: number): void {
   const at = Math.min(index, boxes.length);
+  // Another box may have become the main one since.
+  box.main &&= !boxes.some((item) => item.main);
   boxes.splice(at, 0, box);
   renderBox(box, at);
   const next = boxes[at + 1];
@@ -2486,7 +2552,7 @@ loadMics().catch((error) => {
   console.error("Error preloading microphones:", error);
 });
 loadState();
-applyBoxZoom();
+layOutWall();
 applyUiZoom();
 render();
 presetController.refresh();

@@ -33,12 +33,14 @@ The toolbar counts the wall by these states. Click a count other than **live** t
 - A box meters all the sound its page makes, mixed into one meter: every `<video>` and `<audio>` element that is playing, and anything the page plays through Web Audio. Muted elements are ignored, and so is sound inside embedded frames.
 - The speaker button plays only that box and mutes the rest; click it again for silence. **Ctrl**+click it (Cmd on macOS) to add or remove one box and hear several at once.
 - The copy button copies the box's URL.
+- **Make this the main box**, next to Expand, gives one box the main part of the window and fits the others around it. Press it on another box to swap, or on the main box to go back to equal sizes. Streams keep playing, and the choice is kept after a restart and in [presets](2-presets.md).
 - Expand fills the window; press **Esc** to go back.
 - A removed box can be restored with **Undo** for 8 s. You can remove every box; the empty wall then offers quick ways to start: paste, choose a file, share a screen, or fill in a form.
 
 ## Sizing
 
-- **Fit** (the grid button next to the box size, on by default) sizes the boxes to fill the window. It never makes them smaller than 100%: when more boxes than that fit, it fills the width and the wall scrolls.
+- **Fit** (the grid button next to the box size, on by default) sizes the boxes to fill the window. It never makes them smaller than 100%: when more boxes than that fit, it fills the width and the wall scrolls. A single box is sized as if there were two; use Expand to fill the window with it.
+- With a main box, Fit and the box size apply to the other boxes, and the main box takes the room they leave. If the others don't all fit, the wall scrolls.
 - **Box size** (`-` and `+` in the toolbar, or the [shortcuts](../3-reference/2-shortcuts.md)) goes from 50% to 1000%. Choosing a size turns Fit off.
 - **Interface size** in **Settings → General** scales the whole window, from 75% to 200%. **Accent colour**, next to it, changes the colour of buttons and switches.
 

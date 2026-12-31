@@ -46,6 +46,11 @@ test("fit fills the window for a few boxes", () => {
   assert.ok(boxWidth > 400);
 });
 
+test("one box gets the size it would have with two", () => {
+  assert.equal(computeFitLayout(1, 1920, 1000).boxWidth, 951);
+  assert.equal(computeFitLayout(2, 1920, 1000).boxWidth, 951);
+});
+
 test("fit never shrinks boxes below 100% and scrolls instead", () => {
   for (const [width, height] of sizes) {
     const layout = computeFitLayout(100, width, height);

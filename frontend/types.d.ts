@@ -5,6 +5,7 @@ declare global {
     name: string;
     type: string;
     value: string;
+    main?: true;
   };
 
   type SavedPreset = {

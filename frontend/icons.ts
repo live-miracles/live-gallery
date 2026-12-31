@@ -29,6 +29,7 @@ export type IconName =
   | "file-plus"
   | "gauge"
   | "layout-grid"
+  | "layout-main"
   | "minus"
   | "rotate"
   | "save"
@@ -87,6 +88,8 @@ const paths: Record<IconName, string> = {
   gauge: '<path d="m12 14 4-4" /><path d="M3.3 19a10 10 0 1 1 17.4 0" />',
   "layout-grid":
     '<rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" />',
+  "layout-main":
+    '<rect x="2" y="4" width="13" height="16" rx="1" /><rect x="18.5" y="4" width="3.5" height="6" rx="1" /><rect x="18.5" y="14" width="3.5" height="6" rx="1" />',
   minus: '<path d="M5 12h14" />',
   rotate:
     '<path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" />',

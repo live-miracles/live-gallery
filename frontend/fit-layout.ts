@@ -7,7 +7,7 @@ const boxChromeHeight = 2;
 // Box sizes land on device pixels (interface size, HiDPI), so a row can come out a pixel
 // wider or taller than computed. This slack keeps the last column from wrapping and the
 // last row from spilling under the window edge.
-const roundingSlack = 2;
+export const roundingSlack = 2;
 
 export type FitLayout = {
   boxWidth: number;
@@ -21,6 +21,23 @@ export function boxOuterHeight(boxWidth: number): number {
   return ((boxWidth - boxChromeWidth) * 9) / 16 + boxChromeHeight + boxMargin;
 }
 
+// The widest box that lets a grid of this many columns and rows fit in the area.
+export function fitBoxWidth(
+  width: number,
+  height: number,
+  columns: number,
+  rows: number,
+): number {
+  const byWidth = width / columns - boxMargin;
+  const byHeight =
+    ((height / rows - boxMargin - boxChromeHeight) * 16) / 9 + boxChromeWidth;
+  return Math.min(byWidth, byHeight);
+}
+
+// Fit sizes a wall with fewer boxes as if it had this many. Expand is there to fill the
+// window with one box.
+const minFitCount = 2;
+
 // The widest box at which every box fits in the area, trying every column count. Fit
 // never shrinks boxes below `minBoxWidth` (the 100% size): past that it keeps them at
 // least that size, fills the width, and the wall scrolls.
@@ -32,13 +49,11 @@ export function computeFitLayout(
 ): FitLayout {
   const width = availableWidth - roundingSlack;
   const height = availableHeight - roundingSlack;
+  const fitCount = Math.max(minFitCount, count);
   let best = { boxWidth: 0, columns: 1 };
-  for (let columns = 1; columns <= count; columns += 1) {
-    const rows = Math.ceil(count / columns);
-    const byWidth = width / columns - boxMargin;
-    const byHeight =
-      ((height / rows - boxMargin - boxChromeHeight) * 16) / 9 + boxChromeWidth;
-    const boxWidth = Math.min(byWidth, byHeight);
+  for (let columns = 1; columns <= fitCount; columns += 1) {
+    const rows = Math.ceil(fitCount / columns);
+    const boxWidth = fitBoxWidth(width, height, columns, rows);
     if (boxWidth > best.boxWidth) {
       best = { boxWidth, columns };
     }

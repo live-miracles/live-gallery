@@ -60,6 +60,7 @@ export function createPresetController({
       name: box.name,
       type: box.type,
       value: box.value,
+      ...(box.main && { main: true }),
     }));
   }
 

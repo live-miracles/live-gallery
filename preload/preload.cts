@@ -108,6 +108,7 @@ type PresetBox = {
   name: string;
   type: string;
   value: string;
+  main?: true;
 };
 
 type SavedPreset = {

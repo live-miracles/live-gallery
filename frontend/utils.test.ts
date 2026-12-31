@@ -135,6 +135,18 @@ test("parsePresetText finds no boxes in text without a preset or YouTube links",
   assert.deepEqual(parsePresetText("hello\nhttps://example.com/page"), []);
 });
 
+test("a saved wall keeps its main box, and only one", () => {
+  const saved = [
+    { name: "A" },
+    { name: "B", main: true },
+    { name: "C", main: true },
+  ];
+  const mainNames = (boxes: { name: string; main: boolean }[]) =>
+    boxes.filter((box) => box.main).map((box) => box.name);
+  assert.deepEqual(mainNames(readBoxes(saved)), ["B"]);
+  assert.deepEqual(mainNames(parsePresetText(JSON.stringify(saved))), ["B"]);
+});
+
 test("readBoxes keeps saved boxes and skips entries that are not boxes", () => {
   assert.deepEqual(
     readBoxes([
@@ -155,6 +167,7 @@ test("readBoxes keeps saved boxes and skips entries that are not boxes", () => {
         type: "LF",
         value: "file:///C:/clip.mp4",
         muted: false,
+        main: false,
       },
     ],
   );

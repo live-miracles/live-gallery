@@ -714,11 +714,21 @@ main {
   zoom: min(1, var(--box-scale));
 }
 
-/* An empty box has nothing to hear, reload, copy or expand, so its toolbar keeps only drag,
+/* An empty box has nothing to hear, reload, copy, enlarge or expand, so its toolbar keeps only drag,
    edit and remove. */
 [data-signal="empty"]:not(.box-expanded)
   > .box-header
-  > :is(.listen, .reload, .copy-url, .expand) {
+  > :is(.listen, .reload, .copy-url, .make-main, .expand) {
+  display: none;
+}
+
+/* A main box that lost its source can still go back; a lone box has none to stand out from. */
+.box-main[data-signal="empty"] > .box-header > .make-main {
+  display: inline-flex;
+}
+
+article:only-child .make-main,
+.box-expanded .make-main {
   display: none;
 }
 
@@ -1133,6 +1143,17 @@ button.status-danger:hover {
 .box-dragging .drag-handle,
 .box-dragging .box-number {
   cursor: grabbing;
+}
+
+/* One main box at the top left and the others in the cells around it, sized by layOutWall. */
+.has-main-box {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--column-width));
+  grid-auto-rows: var(--row-height);
+}
+
+.box-main {
+  grid-area: 1 / 1 / span var(--main-span) / span var(--main-span);
 }
 
 /* The box you are hearing. */

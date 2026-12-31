@@ -8,6 +8,8 @@ export type GalleryBox = {
   type: BoxType;
   value: string;
   muted: boolean;
+  // The box that takes the main part of the wall; at most one.
+  main: boolean;
 };
 
 const separator = "|";
@@ -118,18 +120,19 @@ export function makeBox(
   type: BoxType = "YT",
   value = "",
 ): GalleryBox {
-  return { id: createId(), name, type, value, muted: true };
+  return { id: createId(), name, type, value, muted: true, main: false };
 }
 
 // Boxes as saved or imported (the app's own storage, a saved or exported preset, or one
 // edited by hand): anything that is not a box is skipped, a missing or unknown field gets
-// its default, and a box without an id gets a new one, muted.
+// its default, and a box without an id gets a new one, muted. Only the first main box stays
+// main.
 export function readBoxes(value: unknown): GalleryBox[] {
   if (!Array.isArray(value)) {
     return [];
   }
 
-  return value
+  const boxes = value
     .filter(
       (item): item is Record<string, unknown> =>
         typeof item === "object" && item !== null,
@@ -140,12 +143,18 @@ export function readBoxes(value: unknown): GalleryBox[] {
       type: toBoxType(item.type),
       value: typeof item.value === "string" ? item.value : "",
       muted: typeof item.muted === "boolean" ? item.muted : true,
+      main: item.main === true,
     }));
+  const mainBox = boxes.find((box) => box.main);
+  return boxes.map((box) => ({ ...box, main: box === mainBox }));
 }
 
 // A preset's boxes as new boxes: each gets a fresh id and starts muted.
 export function boxesFromPreset(value: unknown): GalleryBox[] {
-  return readBoxes(value).map((box) => makeBox(box.name, box.type, box.value));
+  return readBoxes(value).map((box) => ({
+    ...makeBox(box.name, box.type, box.value),
+    main: box.main,
+  }));
 }
 
 // A wall from imported text: a preset's JSON, or one YouTube link (or video ID) per line

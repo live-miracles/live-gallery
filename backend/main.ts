@@ -522,6 +522,7 @@ type PresetBox = {
   name: string;
   type: string;
   value: string;
+  main?: true;
 };
 
 type SavedPreset = {
@@ -556,6 +557,7 @@ function normalizePresetBoxes(value: unknown): PresetBox[] {
       name: textOf(item.name),
       type: textOf(item.type, "YT"),
       value: textOf(item.value),
+      ...(item.main === true && { main: true }),
     };
   });
 }
