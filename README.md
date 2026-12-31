@@ -28,7 +28,7 @@ _Recorded in Live Gallery with a YouTube live stream and local demo clips. Audio
 
 - **Many sources, one window.** Add YouTube (including privacy-enhanced `youtube-nocookie`), JW Player, VdoCipher, HLS (`.m3u8`) and other embeddable pages as custom URLs, local files, and screen shares with a chosen audio input, which also covers Zoom and any other desktop app. Drag boxes to reorder them.
 - **Audio meters on every box.** Separate left and right levels, so you can see a one-sided or silent feed at a glance.
-- **Mute, solo and rotate.** Hear one stream at a time, or turn on rotation to move the audio across boxes you pick (for example `1 3 5-8`) every few seconds.
+- **Listen and rotate.** Hear one stream at a time with a click, or several with Ctrl+click, or turn on rotation to move the audio across boxes you pick (for example `1 3 5-8`) every few seconds.
 - **Alerts that catch real problems.** Every alert is switchable, has a documented threshold, and saves the latest 100 alerts locally:
   - Video: buffering, repeated buffering, frozen picture.
   - Audio: silence, dropouts, clipping, one channel missing, left/right level imbalance, and phase mismatch (left and right cancelling out when played in mono).
@@ -70,7 +70,7 @@ The installers are not code-signed yet, so Windows SmartScreen or macOS Gatekeep
 
 1. Copy a stream link and press **Ctrl V** anywhere in the window (Cmd V on macOS). It fills the first empty box, or adds one; paste several links, one per line, to add several boxes at once.
 2. For an ID or address you type, use **Add box** in the toolbar, which adds a box with its form open.
-3. Use the headphones button on a box to solo it, or enable **Rotate audio** to cycle through boxes.
+3. Use the speaker button on a box to hear only that box, or enable **Rotate audio** to cycle through boxes.
 4. Open **Settings** to choose which alerts are on. The Alerts button shows active alerts and the latest 100 alerts saved locally.
 
 The full guides are in the [documentation](docs/README.md), also reachable from **Settings → Documentation** in the app.

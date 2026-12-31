@@ -33,9 +33,8 @@ import {
 import {
   createSignalTracker,
   getRotationSyntaxError,
-  isSolo,
+  heardAfterClick,
   selectRotationBoxes,
-  soloBoxId,
   summarizeWall,
   type BoxSignal,
   type StatusGroup,
@@ -71,8 +70,7 @@ type BoxElements = {
   emptyState: HTMLElement;
   webview: Electron.WebviewTag;
   canvas: HTMLCanvasElement;
-  muteButton: HTMLButtonElement;
-  soloButton: HTMLButtonElement;
+  listenButton: HTMLButtonElement;
   alertOverlay: HTMLElement;
   session: BoxSession;
 };
@@ -497,7 +495,9 @@ function syncBoxLabel(boxId: string): void {
   entry.root.setAttribute("aria-label", parts.join(", "));
 }
 
-const pasteShortcut = navigator.platform.includes("Mac") ? "⌘V" : "Ctrl+V";
+const isMac = navigator.platform.includes("Mac");
+const pasteShortcut = isMac ? "⌘V" : "Ctrl+V";
+const modifierKey = isMac ? "Cmd" : "Ctrl";
 
 function isEmptyBox(box: GalleryBox): boolean {
   return !getPlayerUrl(box, settings);
@@ -537,6 +537,7 @@ function addSources(
     }
     setBoxSource(box, source.type, source.value);
   });
+  syncListenButtons();
   showToast(
     sources.length === 1 ? "Source added" : `${sources.length} sources added`,
   );
@@ -1064,7 +1065,7 @@ function render(): void {
       `${Math.min(index * 25, 250)}ms`;
   });
   syncWallEmpty();
-  syncSoloButtons();
+  syncListenButtons();
   alertController.resetAll();
   saveState();
   restartRotation();
@@ -1074,7 +1075,7 @@ function addBox(): GalleryBox {
   const box = makeBox();
   boxes.push(box);
   renderBox(box, boxes.length - 1);
-  syncSoloButtons();
+  syncListenButtons();
   saveState();
   restartRotation();
   return box;
@@ -1106,8 +1107,7 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
         <div class="box-header">
           <button class="drag-handle btn box-tool-btn cursor-grab" title="Drag to reorder this box" aria-label="Drag to reorder this box">${icon("grip")}</button>
           <span class="box-header-name"></span>
-          <button class="mute btn box-tool-btn box-tool-btn-first" title="Mute this box" aria-label="Mute this box"></button>
-          <button class="solo btn box-tool-btn" title="Solo this box and mute the others" aria-label="Solo this box and mute the others" aria-pressed="false">${icon("headphones")}</button>
+          <button class="listen btn box-tool-btn box-tool-btn-first" aria-label="Listen to this box"></button>
           <button class="reload btn box-tool-btn" title="Reload this box" aria-label="Reload this box">${icon("refresh")}</button>
           <button class="copy-url btn box-tool-btn" title="Copy this box's URL" aria-label="Copy this box's URL">${icon("copy")}</button>
           <button class="edit btn box-tool-btn" title="Edit this box" aria-label="Edit this box">${icon("pencil")}</button>
@@ -1201,12 +1201,11 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
     emptyState: root.querySelector<HTMLElement>(".empty-state")!,
     webview,
     canvas,
-    muteButton: root.querySelector<HTMLButtonElement>(".mute")!,
-    soloButton: root.querySelector<HTMLButtonElement>(".solo")!,
+    listenButton: root.querySelector<HTMLButtonElement>(".listen")!,
     alertOverlay: root.querySelector<HTMLElement>(".alert-overlay")!,
     session,
   };
-  const { number, form, muteButton } = entry;
+  const { number, form } = entry;
   const dragHandle = root.querySelector<HTMLButtonElement>(".drag-handle")!;
   const expandButton = root.querySelector<HTMLButtonElement>(".expand")!;
 
@@ -1239,14 +1238,16 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
   root
     .querySelector<HTMLButtonElement>(".remove")!
     .addEventListener("click", () => removeBox(box.id));
-  entry.soloButton.addEventListener("click", () => {
-    disableRotationAudio();
-    soloBox(box.id);
+  entry.listenButton.addEventListener("click", (event) => {
+    const keepOthers = event.ctrlKey || event.metaKey;
+    if (!keepOthers) {
+      disableRotationAudio();
+    }
+    setHeard(heardAfterClick(boxes, box.id, keepOthers));
   });
   root
     .querySelector<HTMLButtonElement>(".cancel")!
     .addEventListener("click", () => setEditing(form, false));
-  muteButton.addEventListener("click", () => toggleMute(box.id));
   form.querySelector(".source-types")!.addEventListener("change", () => {
     changeFormType(form, getFormType(form));
   });
@@ -1318,8 +1319,6 @@ function syncBoxControls(
 ): void {
   entry.title.textContent = getBoxTitle(box);
   syncHeaderName(entry, box);
-  entry.muteButton.innerHTML = icon(box.muted ? "volume-x" : "volume-2");
-  syncMuteButtonTitle(entry.muteButton, box.muted);
   setUnmuted(entry.root, !box.muted);
   setEditing(entry.form, isEditing);
   syncBoxLabel(box.id);
@@ -1796,21 +1795,23 @@ function setEditing(form: HTMLFormElement, isEditing: boolean): void {
   form.classList.toggle("grid", isEditing);
 }
 
-function syncMuteButtonTitle(
-  button: HTMLButtonElement,
-  isMuted: boolean,
-): void {
-  button.title = isMuted ? "Unmute this box" : "Mute this box";
-  button.setAttribute("aria-label", "Mute this box");
-  button.setAttribute("aria-pressed", String(isMuted));
-}
+// The tooltip depends on what else is heard, so every box's button is synced together.
+function syncListenButtons(): void {
+  const heardCount = boxes.filter((box) => !box.muted).length;
+  boxes.forEach((box) => {
+    const button = elements.get(box.id)?.listenButton;
+    if (!button) {
+      return;
+    }
 
-// The solo button reads as pressed on the one box you hear when every other box is muted.
-function syncSoloButtons(): void {
-  const soloId = soloBoxId(boxes);
-  elements.forEach((entry, boxId) => {
-    entry.soloButton.setAttribute("aria-pressed", String(boxId === soloId));
-    entry.soloButton.classList.toggle("is-on", boxId === soloId);
+    const heard = !box.muted;
+    button.innerHTML = icon(heard ? "volume-2" : "volume-x");
+    button.classList.toggle("is-on", heard);
+    button.setAttribute("aria-pressed", String(heard));
+    button.title =
+      heard && heardCount === 1
+        ? "Mute this box"
+        : `Hear only this box\n${modifierKey}+click: ${heard ? "mute just this box" : "add it to what you hear"}`;
   });
 }
 
@@ -1889,40 +1890,20 @@ function syncPlayerConfig(box: GalleryBox): void {
   elements.get(box.id)?.session.syncConfig();
 }
 
-function applyMute(boxId: string, forceMuted?: boolean): void {
-  const box = boxes.find((item) => item.id === boxId);
-  const entry = elements.get(boxId);
-  if (!box || !entry) {
-    return;
-  }
+function setHeard(heard: Set<string>): void {
+  boxes.forEach((box) => {
+    const muted = !heard.has(box.id);
+    const entry = elements.get(box.id);
+    if (!entry || box.muted === muted) {
+      return;
+    }
 
-  box.muted = forceMuted ?? !box.muted;
-  setUnmuted(entry.root, !box.muted);
-  entry.muteButton.innerHTML = icon(box.muted ? "volume-x" : "volume-2");
-  syncMuteButtonTitle(entry.muteButton, box.muted);
-  syncBoxLabel(box.id);
-  syncPlayerConfig(box);
-}
-
-function toggleMute(boxId: string, forceMuted?: boolean): void {
-  applyMute(boxId, forceMuted);
-  syncSoloButtons();
-  saveState();
-}
-
-function soloBox(boxId: string): void {
-  const box = boxes.find((item) => item.id === boxId);
-  if (!box) {
-    return;
-  }
-
-  if (isSolo(boxes, boxId)) {
-    toggleMute(boxId, true);
-    return;
-  }
-
-  boxes.forEach((item) => applyMute(item.id, item.id !== boxId));
-  syncSoloButtons();
+    box.muted = muted;
+    setUnmuted(entry.root, !muted);
+    syncBoxLabel(box.id);
+    syncPlayerConfig(box);
+  });
+  syncListenButtons();
   saveState();
 }
 
@@ -1965,7 +1946,7 @@ function removeBox(boxId: string): void {
   forgetBox(removed.id);
 
   updateBoxNumbers();
-  syncSoloButtons();
+  syncListenButtons();
   saveState();
   restartRotation();
 
@@ -2016,7 +1997,7 @@ function restoreBox(box: GalleryBox, index: number): void {
     );
   }
   updateBoxNumbers();
-  syncSoloButtons();
+  syncListenButtons();
   saveState();
   restartRotation();
 }
@@ -2234,11 +2215,7 @@ function restartRotation(): void {
     if (selected.length === 0) {
       return;
     }
-    if (selected.length === 1) {
-      toggleMute(selected[0].id, false);
-      return;
-    }
-    soloBox(selected[index % selected.length].id);
+    setHeard(new Set([selected[index % selected.length].id]));
     index += 1;
   };
 

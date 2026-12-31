@@ -8,7 +8,6 @@ export type IconName =
   | "file-play"
   | "globe"
   | "grip"
-  | "headphones"
   | "maximize"
   | "minimize"
   | "pencil"
@@ -54,8 +53,6 @@ const paths: Record<IconName, string> = {
   jw: '<rect width="20" height="16" x="2" y="4" rx="3" /><text x="12" y="15.5" text-anchor="middle" font-size="8.5" font-weight="800" font-family="Inter, sans-serif" fill="currentColor" stroke="none">JW</text>',
   copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />',
   grip: '<circle cx="9" cy="5" r="1" /><circle cx="9" cy="12" r="1" /><circle cx="9" cy="19" r="1" /><circle cx="15" cy="5" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="15" cy="19" r="1" />',
-  headphones:
-    '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />',
   maximize:
     '<path d="M8 3H5a2 2 0 0 0-2 2v3" /><path d="M16 3h3a2 2 0 0 1 2 2v3" /><path d="M21 16v3a2 2 0 0 1-2 2h-3" /><path d="M3 16v3a2 2 0 0 0 2 2h3" />',
   minimize:

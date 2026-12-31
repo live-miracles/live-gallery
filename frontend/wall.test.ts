@@ -3,9 +3,8 @@ import { test } from "node:test";
 import {
   createSignalTracker,
   getRotationSyntaxError,
-  isSolo,
+  heardAfterClick,
   selectRotationBoxes,
-  soloBoxId,
   summarizeWall,
   type BoxSignal,
 } from "./wall.js";
@@ -117,20 +116,31 @@ test("selectRotationBoxes follows the typed order and drops missing boxes", () =
   assert.deepEqual(selectRotationBoxes(boxes, "0 2"), ["b2"]);
 });
 
-test("solo rules", () => {
-  const wall = [
-    { id: "a", muted: false },
-    { id: "b", muted: true },
-  ];
-  assert.equal(isSolo(wall, "a"), true);
-  assert.equal(isSolo(wall, "b"), false);
-  assert.equal(soloBoxId(wall), "a");
-  assert.equal(soloBoxId([{ id: "a", muted: false }]), "");
-  assert.equal(
-    soloBoxId([
-      { id: "a", muted: false },
-      { id: "b", muted: false },
-    ]),
-    "",
+const listeningTo = (...heard: string[]) =>
+  ["a", "b", "c"].map((id) => ({ id, muted: !heard.includes(id) }));
+
+test("clicking a silent box leaves only that box heard", () => {
+  assert.deepEqual([...heardAfterClick(listeningTo("a"), "b", false)], ["b"]);
+});
+
+test("clicking the only heard box silences the wall", () => {
+  assert.deepEqual([...heardAfterClick(listeningTo("a"), "a", false)], []);
+});
+
+test("clicking one of several heard boxes leaves only that box heard", () => {
+  assert.deepEqual(
+    [...heardAfterClick(listeningTo("a", "b"), "a", false)],
+    ["a"],
+  );
+});
+
+test("keeping the others adds a silent box and removes a heard one", () => {
+  assert.deepEqual(
+    [...heardAfterClick(listeningTo("a"), "b", true)],
+    ["a", "b"],
+  );
+  assert.deepEqual(
+    [...heardAfterClick(listeningTo("a", "b"), "a", true)],
+    ["b"],
   );
 });

@@ -702,7 +702,7 @@ main {
    edit and remove. */
 [data-signal="empty"]:not(.box-expanded)
   > .box-header
-  > :is(.mute, .solo, .reload, .copy-url, .expand) {
+  > :is(.listen, .reload, .copy-url, .expand) {
   display: none;
 }
 

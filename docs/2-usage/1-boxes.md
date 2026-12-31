@@ -31,6 +31,7 @@ The toolbar counts the wall by these states. Click a count other than **live** t
 
 - The meter colour shows the level: dark green below -36 dB, green from -36 to -18, bright green from -18 to -6, yellow from -6 to -1, and red above -1. A dark line separates the ranges. A thin line marks the latest peak on each side: it holds for 3 s, then sinks back to the current level.
 - A box meters all the sound its page makes, mixed into one meter: every `<video>` and `<audio>` element that is playing, and anything the page plays through Web Audio. Muted elements are ignored, and so is sound inside embedded frames.
+- The speaker button plays only that box and mutes the rest; click it again for silence. **Ctrl**+click it (Cmd on macOS) to add or remove one box and hear several at once.
 - The copy button copies the box's URL.
 - Expand fills the window; press **Esc** to go back.
 - A removed box can be restored with **Undo** for 8 s. You can remove every box; the empty wall then offers quick ways to start: paste, choose a file, share a screen, or fill in a form.

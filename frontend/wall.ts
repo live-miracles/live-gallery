@@ -1,7 +1,7 @@
 import type { AlertKind } from "./alerts.js";
 
 // The wall's rules, apart from the page: what each box's player is doing, which boxes
-// rotation picks, who counts as solo, and what the header summarizes. Pure, so they run
+// rotation picks, which boxes you hear, and what the header summarizes. Pure, so they run
 // without a DOM.
 
 // What a box's player is doing, apart from alerts. Only 'playing' counts as live: the
@@ -194,19 +194,22 @@ export function selectRotationBoxes<T>(boxes: T[], spec: string): T[] {
     .filter((box): box is T => Boolean(box));
 }
 
-// Solo means exactly this box is unmuted.
-export function isSolo(
+// The boxes you hear after clicking one box's listen button. A plain click leaves only that
+// box, or silence if it was already the only one; keepOthers just adds or removes it.
+export function heardAfterClick(
   boxes: { id: string; muted: boolean }[],
   boxId: string,
-): boolean {
-  return (
-    boxes.some((box) => box.id === boxId && !box.muted) &&
-    boxes.every((box) => box.id === boxId || box.muted)
-  );
-}
-
-// Which box shows as solo: one unmuted box on a wall of several.
-export function soloBoxId(boxes: { id: string; muted: boolean }[]): string {
-  const unmuted = boxes.filter((box) => !box.muted);
-  return unmuted.length === 1 && boxes.length > 1 ? unmuted[0].id : "";
+  keepOthers: boolean,
+): Set<string> {
+  const heard = new Set(boxes.filter((box) => !box.muted).map((box) => box.id));
+  const wasHeard = heard.has(boxId);
+  if (!keepOthers) {
+    return new Set(wasHeard && heard.size === 1 ? [] : [boxId]);
+  }
+  if (wasHeard) {
+    heard.delete(boxId);
+  } else {
+    heard.add(boxId);
+  }
+  return heard;
 }
