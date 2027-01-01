@@ -23,6 +23,6 @@ Never push, tag, or open or merge a PR unless the user asks for it in that reque
 
 ## Releases
 
-Only when the user asks: `npm test`, `npm run lint` and `npm run format:check` pass; `npm version x.y.z -m "Release v%s"` (minor bump unless told otherwise); push `master`, then the tag; wait for the Release workflow to publish all three installers.
+Only when the user asks: `npm test`, `npm run lint` and `npm run format:check` pass; `npm version x.y.z -m "Release v%s"`; push `master`, then the tag; wait for the Release workflow to publish all three installers.
 
 Then write the notes from the commits since the previous tag and set them with `gh release edit vX.Y.Z --notes-file <file>`. They are for the people who use the app: "What's new" and "Fixes" in plain words, then a short "Under the hood". Check each claim against the diff, and leave out agent and repo housekeeping.
