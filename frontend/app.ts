@@ -1209,9 +1209,12 @@ function renderBox(box: GalleryBox, index: number, isEditing = false): void {
     "useragent",
     navigator.userAgent.replace(/\sElectron\/\S+/g, ""),
   );
+  // A box must not resize the window itself, only this page may, as it knows whether the
+  // window was already full screen. Without disableHtmlFullscreenWindowResize, leaving one
+  // video's full screen makes Electron take the window out of full screen for every other box.
   webview.setAttribute(
     "webpreferences",
-    "contextIsolation=yes,nodeIntegration=no,webSecurity=no",
+    "contextIsolation=yes,nodeIntegration=no,webSecurity=no,disableHtmlFullscreenWindowResize=yes",
   );
   const session = createBoxSession({
     boxId: box.id,
